@@ -1,0 +1,16 @@
+# Route B: vGPU via SR-IOV VF's (Ubuntu 24.04+), aangeboden door KubeVirt zelf.
+# Schema-validatie gedaan; NIET getest op een cluster met KubeVirt of GPU's.
+# Toepassen als merge patch; die vervangt de hele lijst pciHostDevices:
+#   kubectl patch kubevirt kubevirt -n kubevirt --type merge --patch-file kubevirt-vgpu-sriov.yaml
+apiVersion: kubevirt.io/v1
+kind: KubeVirt
+metadata:
+  name: kubevirt
+  namespace: kubevirt
+spec:
+  configuration:
+    permittedHostDevices:
+      pciHostDevices:
+        - pciVendorSelector: "10DE:<VF_DEVICE_ID>"   # uit lspci -nn op een VF
+          resourceName: nvidia.com/<VGPU_RESOURCE_NAME>
+          # Geen externalResourceProvider: KubeVirt meldt de VF's met een vGPU-profiel zelf.

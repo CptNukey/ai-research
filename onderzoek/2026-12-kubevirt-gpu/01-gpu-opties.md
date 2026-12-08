@@ -32,7 +32,7 @@ Voor `devices.gpus` is geen feature gate nodig (`GPU` is GA). Voor `devices.host
 | Route | Eenheid per VM | Volwassenheid | Voorwaarden | Oordeel |
 |---|---|---|---|---|
 | PCI passthrough via device plugin | hele GPU('s) | ondersteund | IOMMU; node in `vm-passthrough` | **Aanbevolen** |
-| vGPU (ook MIG-backed) | deel van een GPU | ondersteund, maar beperkt | kernel < 6.0, NVIDIA-licentie, zelf gebouwde vGPU Manager image | Alleen met Ubuntu 22.04 en licentie |
+| vGPU (ook MIG-backed) | deel van een GPU | via GPU Operator alleen kernel < 6.0; nieuwer kan met eigen werk | NVIDIA-licentie, licentieserver | De route om een GPU te delen, zie [hoofdstuk 5](05-gpu-delen-mig-vgpu.md) |
 | Passthrough via DRA | hele GPU('s) | driver: Alpha; KubeVirt: Beta | DRA driver in plaats van device plugin | Volgen, niet voor productie |
 | MIG zonder vGPU | n.v.t. voor VM's | n.v.t. | alleen containers | Geen optie voor VM's (**A**) |
 
@@ -73,11 +73,11 @@ NVLink alleen in software uitschakelen vanuit de VM is geen beveiligingsgrens: w
 ## vGPU
 
 - Op de vGPU-lijst van de GPU Operator staat H200 NVL wel, HGX H200 niet. **G** [B12]
-- KubeVirt met vGPU: alleen kernels ouder dan 6.0, zoals Ubuntu 22.04. **G** [B12]
-- Je bouwt zelf een vGPU Manager image uit software van het NVIDIA Licensing Portal. **G** [B11]
+- De GPU Operator ondersteunt KubeVirt met vGPU alleen op kernels ouder dan 6.0, zoals Ubuntu 22.04. **G** [B12]
+- Op Ubuntu 24.04 en nieuwer kan KubeVirt v1.10.0 de vGPU's wel gebruiken, maar je maakt ze zelf aan. **G** [B2, B6]
 - SR-IOV moet aan in de BIOS (Ampere en nieuwer). **G** [B11]
 
-Draait de node Ubuntu 24.04 of nieuwer, dan valt deze route af.
+Uitwerking, formaten, licentie en stappen: [05-gpu-delen-mig-vgpu.md](05-gpu-delen-mig-vgpu.md).
 
 ## DRA (Dynamic Resource Allocation)
 

@@ -2,6 +2,8 @@
 
 **Alle stappen en commando's in dit hoofdstuk zijn niet getest.**
 
+Dit hoofdstuk beschrijft passthrough (hele GPU's). KubeVirt, CDI, registry en netwerk zijn voor vGPU gelijk; de GPU-stappen staan dan in [hoofdstuk 5](05-gpu-delen-mig-vgpu.md).
+
 Markering: **G** = gedocumenteerd, **A** = afgeleid. `[Bn]` verwijst naar [bronnen.md](bronnen.md).
 
 ## Architectuur

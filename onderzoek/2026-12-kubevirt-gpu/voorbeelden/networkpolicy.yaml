@@ -76,3 +76,23 @@ spec:
       ports:
         - protocol: TCP
           port: 443
+---
+# Alleen bij vGPU: de VM haalt zijn licentie bij de DLS. 192.0.2.20 is een voorbeeldadres.
+# Poort 443 is een aanname; controleer wat jullie DLS-versie gebruikt.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-licentieserver
+  namespace: onderzoek-voorbeeld
+spec:
+  podSelector:
+    matchLabels:
+      app: onderzoek-vm
+  policyTypes: ["Egress"]
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 192.0.2.20/32
+      ports:
+        - protocol: TCP
+          port: 443

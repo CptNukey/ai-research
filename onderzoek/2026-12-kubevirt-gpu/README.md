@@ -2,42 +2,53 @@
 
 **Status:** afgerond (bureauonderzoek, niet getest op hardware)
 **Laatst bijgewerkt:** 2026-12-08
-**Versies:** KubeVirt v1.10.0 · CDI v1.67.0 · NVIDIA GPU Operator v26.7.3 · NVIDIA DRA driver v0.5.1 · Kubernetes 1.35–1.37
+**Versies:** KubeVirt v1.10.0 · CDI v1.67.0 · NVIDIA GPU Operator v26.7.3 · vGPU Device Manager v0.5.2 · NVIDIA AI Enterprise 8.x/9.x (documentatie) · NVIDIA DRA driver v0.5.1 · Kubernetes 1.35–1.37
 
 ## Vraag
 
 Kan KubeVirt H200-GPU's aan VM's geven, zodat onderzoekers een dichtgezette GPU-VM krijgen in plaats van JupyterHub? Hoe werkt dat, wat zijn de beperkingen en hoe hard je het?
 
+Vervolgvraag (8-12-2026): kan een VM ook een MIG-slice of een ander deel van een GPU krijgen? Een hele GPU per VM is niet gewenst.
+
 ## Antwoord en advies
 
-**Ja, met PCI passthrough: een VM krijgt dan een of meer hele GPU's.** Of het past, hangt af van drie dingen:
+**Ja. Een VM hoeft geen hele GPU te krijgen: met NVIDIA vGPU kan elke VM een MIG-slice krijgen, tot 7 VM's per H200.** Gewone PCI passthrough kan alleen hele GPU's geven. Uitwerking: [05-gpu-delen-mig-vgpu.md](05-gpu-delen-mig-vgpu.md).
 
-1. **NVLink.** GPU's die via NVLink verbonden zijn, moeten samen naar dezelfde VM.
-2. **Eén modus per node.** Met de GPU Operator is een node óf voor GPU-containers óf voor GPU-VM's. Een inference-dienst in containers (zoals vLLM) kan dan niet op dezelfde node GPU's gebruiken.
-3. **Capaciteit.** Zonder vGPU zijn er geen MIG-slices in VM's. Er kunnen dus hooguit zoveel onderzoekers tegelijk een GPU hebben als er GPU's (of NVLink-groepen) zijn.
+Of het past, hangt af van drie dingen:
 
-Voorbeeld voor een server met 4 GPU's:
+1. **Licentie.** vGPU vraagt NVIDIA AI Enterprise en een eigen licentieserver. Bij H200 NVL is de licentie inbegrepen, bij HGX H200 niet.
+2. **Kernel.** Met een kernel ouder dan 6.0 doet de GPU Operator het werk. Op Ubuntu 24.04 of nieuwer kan het ook, maar maak je de slices zelf aan, kies je één formaat per node en val je buiten wat NVIDIA voor KubeVirt vermeldt.
+3. **Eén modus per node.** De node is óf voor GPU-containers óf voor GPU-VM's. Inference in containers (zoals vLLM) kan niet op dezelfde node GPU's gebruiken.
+
+Voorbeeld voor een server met 4 H200 NVL:
 
 | Situatie | Maximaal gelijktijdig |
 |---|---|
+| **vGPU, MIG-slices van 18 GB** | **28 VM's** |
+| vGPU, MIG-slices van 35 GB | 12 of 16 VM's (2g of 1g) |
+| vGPU, MIG-slices van 71 GB | 8 VM's |
 | Passthrough, geen NVLink-brug | 4 VM's met elk 1 GPU |
 | Passthrough, twee 2-way bruggen | 2 VM's met elk 2 GPU's |
 | Passthrough, één 4-way brug | 1 VM met 4 GPU's |
-| Containers met MIG (zonder VM) | tot 28 slices (7 per GPU) |
+| Containers met MIG (zonder VM) | tot 28 slices |
 
 **Advies**
 
-- **Vervang JupyterHub nog niet.** Controleer eerst de punten hieronder. Dat kost weinig tijd en kan het plan veranderen.
+- **Ga voor MIG-backed vGPU,** met één formaat om mee te beginnen.
+- **Controleer eerst** welk type H200 je hebt, welke kernel de node draait en of de licentie te activeren is.
 - **Doe een proef op een node die helemaal naar VM-modus kan**, niet op een node met productie-inference.
-- **Gebruik de gewone passthrough-route** (GPU Operator met sandbox workloads). De DRA-route kan containers en VM's mengen op één node, maar is Alpha.
+- **Vervang JupyterHub nog niet** voordat de proef slaagt, ook de herstart en het terugdraaien.
 - **Geef onderzoekers geen standaard KubeVirt-rechten.** Wie de Kubernetes-rol `edit` heeft, krijgt standaard ook console, VNC, port-forward, schijfexport en het aanmaken van VM's. Zie [03-hardening.md](03-hardening.md).
-- **Heb je veel onderzoekers met kleine GPU-behoefte,** dan past een geharde JupyterHub met MIG waarschijnlijk beter. Zie [04-migratie-jupyterhub.md](04-migratie-jupyterhub.md).
+- **Krijg je geen licentie,** dan is de keuze: één VM per GPU die meerdere gebruikers delen, of een geharde JupyterHub met MIG.
 
 ## Eerst controleren
 
 Deze commando's lezen alleen. **Niet getest** op jullie omgeving.
 
 ```bash
+# Type GPU: "H200 NVL" is de PCIe-kaart, "H200" zonder NVL het HGX-bord
+kubectl exec -n gpu-operator <driver-pod> -- nvidia-smi --query-gpu=name,pci.bus_id --format=csv
+
 # OS, kernel, Kubernetes en container runtime
 kubectl get nodes -o custom-columns=NODE:.metadata.name,OS:.status.nodeInfo.osImage,KERNEL:.status.nodeInfo.kernelVersion,K8S:.status.nodeInfo.kubeletVersion,CRI:.status.nodeInfo.containerRuntimeVersion
 
@@ -57,25 +68,24 @@ ls /sys/kernel/iommu_groups | wc -l     # groter dan 0 als IOMMU actief is
 ls -l /dev/kvm                          # virtualisatie beschikbaar
 ```
 
-En organisatorisch: hoeveel onderzoekers hebben tegelijk een GPU nodig, en hoeveel per persoon?
+En organisatorisch: hoeveel onderzoekers hebben tegelijk een GPU nodig, hoeveel GPU-geheugen per persoon, en kan de licentie geactiveerd worden?
 
 ```mermaid
 flowchart TD
-    A[GPU-VM's voor onderzoekers] --> B{GPU's via NVLink-brug verbonden?}
-    B -- ja --> C[Hele groep naar 1 VM, of bruggen verwijderen]
-    B -- nee --> D{Mag de node volledig naar VM-modus?}
-    C --> D
-    D -- nee --> E[Aparte node, of wachten op volwassen DRA]
-    D -- ja --> F{Genoeg GPU's voor het aantal gelijktijdige gebruikers?}
-    F -- nee --> G[JupyterHub met MIG houden voor kleine workloads]
-    F -- ja --> H[Proef met KubeVirt passthrough]
+    A[GPU-VM's voor onderzoekers] --> D{Mag de node volledig naar VM-modus?}
+    D -- nee --> E[Aparte node, of JupyterHub houden]
+    D -- ja --> L{Licentie voor vGPU?}
+    L -- ja --> K{Kernel ouder dan 6.0?}
+    K -- ja --> RA[MIG-slices via de GPU Operator]
+    K -- nee --> RB[MIG-slices zelf aanmaken, 1 formaat per node]
+    L -- nee --> P[Passthrough: hele GPU per VM, eventueel gedeeld door meerdere gebruikers]
 ```
 
 ## Scope en aannames
 
 - On-premises, air-gapped Kubernetes (RKE2) op Ubuntu, met Cilium als CNI en de NVIDIA GPU Operator (`ClusterPolicy`).
 - NVIDIA H200. Onbekend of het PCIe-kaarten (H200 NVL) of een HGX-bord is, en welke Ubuntu-versie draait.
-- Doel: afgeschermde GPU-VM's voor onderzoekers als vervanging van JupyterHub.
+- Doel: afgeschermde GPU-VM's voor onderzoekers als vervanging van JupyterHub, liefst met een deel van een GPU per VM.
 - Niets is uitgevoerd op een cluster of op GPU-hardware. Wat wel is gecontroleerd staat onder [Voorbeelden](#voorbeelden).
 
 ## Bevindingen
@@ -93,6 +103,12 @@ Markering: **G** = gedocumenteerd, **A** = afgeleid (eigen conclusie). `[Bn]` ve
 | 7 | KubeVirt v1.10.0 houdt een gewone pod niet tegen die een GPU-resource van de device plugin aanvraagt | A | B2, B6 |
 | 8 | Op een passthrough-node draait geen DCGM exporter van de operator; GPU-metrics komen uit de VM | G | B14, B15 |
 | 9 | VM's met een passthrough-device kunnen niet live migreren | G | B6 |
+| 10 | H200 kan met MIG-backed vGPU tot 7 VM's per GPU bedienen | G | B27 |
+| 11 | H200 NVL heeft 5 jaar AI Enterprise inbegrepen, HGX H200 niet | G | B34 |
+| 12 | Een VM met vGPU zonder licentie zakt na 20 minuten naar vrijwel geen rekenkracht | G | B31 |
+| 13 | KubeVirt v1.10.0 kan SR-IOV vGPU's (Ubuntu 24.04+) gebruiken, maar maakt ze niet aan | G | B2, B6 |
+| 14 | NVIDIA's vGPU Device Manager en KubeVirt device plugin werken niet met die SR-IOV vGPU's | A | B41, B42 |
+| 15 | MIG-modus en slices overleven op H200 geen herstart | G | B38 |
 
 ## Hoofdstukken
 
@@ -102,6 +118,7 @@ Markering: **G** = gedocumenteerd, **A** = afgeleid (eigen conclusie). `[Bn]` ve
 | [02-installatie-airgapped.md](02-installatie-airgapped.md) | Architectuur, images, installatiestappen, terugdraaien |
 | [03-hardening.md](03-hardening.md) | Rechten, netwerk, VM-instellingen, GPU-risico's, CVE's |
 | [04-migratie-jupyterhub.md](04-migratie-jupyterhub.md) | Wat je verliest en wint, alternatieven, proefplan |
+| [05-gpu-delen-mig-vgpu.md](05-gpu-delen-mig-vgpu.md) | MIG-slices per VM: formaten, licentie, twee routes, stappen |
 
 ## Voorbeelden
 
@@ -111,6 +128,8 @@ Markering: **G** = gedocumenteerd, **A** = afgeleid (eigen conclusie). `[Bn]` ve
 | [vm-gpu.yaml](voorbeelden/vm-gpu.yaml) | Tegen het CRD-schema van v1.10.0 |
 | [rbac-onderzoeker.yaml](voorbeelden/rbac-onderzoeker.yaml) | Tegen het Kubernetes 1.35-schema |
 | [networkpolicy.yaml](voorbeelden/networkpolicy.yaml) | Tegen het Kubernetes 1.35-schema |
+| [kubevirt-vgpu-mdev.yaml](voorbeelden/kubevirt-vgpu-mdev.yaml) | Tegen het CRD-schema van v1.10.0 (vGPU route A) |
+| [kubevirt-vgpu-sriov.yaml](voorbeelden/kubevirt-vgpu-sriov.yaml) | Tegen het CRD-schema van v1.10.0 (vGPU route B) |
 | [blokkeer-gpu-in-pods.yaml](voorbeelden/blokkeer-gpu-in-pods.yaml) | Schema, plus de CEL-logica in 7 gevallen met `cel-python` |
 | [images.txt](voorbeelden/images.txt) | Images om te spiegelen |
 
@@ -126,12 +145,15 @@ Een schemacontrole vindt typefouten in veldnamen. Ze zegt niet dat het op een cl
 | `kubevirt-operator.yaml`, `kubevirt-cr.yaml`, `virtctl` | v1.10.0 | GitHub-release van `kubevirt/kubevirt` |
 | `cdi-operator.yaml`, `cdi-cr.yaml` | v1.67.0 | GitHub-release van `kubevirt/containerized-data-importer` |
 | Ubuntu cloud image, NVIDIA-driver voor de VM, pakketten | zelf te kiezen | Eigen mirror |
+| Alleen vGPU: vGPU Manager en guest driver | passend bij elkaar, bv. uit AI Enterprise Infra 9.1 | NVIDIA-licentieportaal (account nodig) |
+| Alleen vGPU: Delegated License Service | niet opgezocht | NVIDIA-licentieportaal |
 
 De volledige lijst staat in [02-installatie-airgapped.md](02-installatie-airgapped.md). Container-images komen niet via GitHub; die moeten via jullie eigen importroute in de interne registry.
 
 ## Risico's en open punten
 
-- **Niet gevonden:** een door NVIDIA ondersteunde manier om NVLink-gebrugde PCIe-kaarten over meerdere VM's te verdelen.
+- **Niet gevonden:** een door NVIDIA ondersteunde manier om NVLink-gebrugde PCIe-kaarten met passthrough over meerdere VM's te verdelen, en of bruggen bij MIG-backed vGPU hinderen.
+- **Niet gevonden:** of NVIDIA support geeft op KubeVirt met vGPU op Ubuntu 24.04 of nieuwer.
 - **Niet gevonden:** een garantie van NVIDIA dat GPU-geheugen wordt gewist wanneer een passthrough-GPU naar een andere VM gaat.
 - **Niet geverifieerd:** of H200 in een KubeVirt-VM zonder extra instellingen start. Bij GPU's met grote BAR's zijn problemen gemeld met andere hypervisors.
 - **Niet geverifieerd:** per CVE in welke upstream-versie van KubeVirt de fix zit, behalve CVE-2026-13318 (in v1.10.0).
@@ -141,6 +163,14 @@ De volledige lijst staat in [02-installatie-airgapped.md](02-installatie-airgapp
 
 1. Voer de controles uit onder [Eerst controleren](#eerst-controleren).
 2. Beslis welke node de proef krijgt en of inference daar weg kan.
-3. Volg het proefplan in [04-migratie-jupyterhub.md](04-migratie-jupyterhub.md).
+3. Vraag de licentie-activatie aan en vraag NVIDIA of de leverancier naar support voor jullie combinatie.
+4. Volg de proef in [05-gpu-delen-mig-vgpu.md](05-gpu-delen-mig-vgpu.md#proef).
 
 Mogelijk vervolgonderzoek: Kata Containers met GPU passthrough, waarbij JupyterHub kan blijven.
+
+## Wijzigingen
+
+| Datum | Wat |
+|---|---|
+| 2026-12-08 | Eerste versie: passthrough |
+| 2026-12-08 | Toegevoegd: een GPU delen met vGPU (hoofdstuk 5). Advies gewijzigd van passthrough naar MIG-backed vGPU, omdat een hele GPU per VM niet gewenst is. Gecorrigeerd: eerder stond dat vGPU op Ubuntu 24.04 en nieuwer afvalt; het kan technisch wel, buiten de GPU Operator om. |
