@@ -29,3 +29,9 @@ nvcr.io/nvidia/gpu-operator:v26.7.3
 nvcr.io/nvidia/cloud-native/k8s-driver-manager:v0.12.1
 nvcr.io/nvidia/kubevirt-gpu-device-plugin:v1.6.1
 registry.k8s.io/nfd/node-feature-discovery:v0.20.1
+
+# Alleen voor vGPU route A (kernel < 6.0), naast de images hierboven
+nvcr.io/nvidia/cloud-native/vgpu-device-manager:v0.5.2
+# Zelf te bouwen en te pushen (niet publiek beschikbaar):
+#   registry.example.internal/nvidia/vgpu-manager:<driver-versie>-ubuntu22.04
+#   basisimage en pakketten: zie NVIDIA/gpu-driver-container, map vgpu-manager/ubuntu22.04

@@ -1,6 +1,6 @@
 # Bronnen
 
-Alle bronnen geraadpleegd op 2026-12-08. Van sommige webpagina's is een opgeslagen kopie gelezen van eerder in 2026; die datum staat erbij.
+Alle bronnen geraadpleegd op 2026-12-08. Van sommige webpagina's is een opgeslagen kopie gelezen van eerder in 2026; die datum staat erbij. Staat er "alleen fragment", dan is niet de hele pagina gelezen.
 
 | Nr | Bron | URL | Geraadpleegd | Gebruikt voor |
 |---|---|---|---|---|
@@ -30,3 +30,22 @@ Alle bronnen geraadpleegd op 2026-12-08. Van sommige webpagina's is een opgeslag
 | B24 | KubeVirt user guide: NetworkPolicy | https://github.com/kubevirt/user-guide/blob/main/docs/network/networkpolicy.md | 2026-12-08 | Netwerkisolatie |
 | B25 | CVE-meldingen (NVD, OpenCVE, Strix) | https://nvd.nist.gov/vuln/detail/CVE-2026-13201 · https://nvd.nist.gov/vuln/detail/CVE-2026-13208 · https://app.opencve.io/cve/CVE-2026-13218 · https://www.strix.ai/cve/CVE-2026-13622 | 2026-12-08 | Kwetsbaarheden |
 | B26 | KubeVirt user guide: updating and deletion | https://github.com/kubevirt/user-guide/blob/main/docs/cluster_admin/updating_and_deletion.md | 2026-12-08 | KubeVirt verwijderen |
+| B27 | NVIDIA AI Enterprise 8.2: Hopper H200 vGPU-types | https://docs.nvidia.com/ai-enterprise/release-8/latest/infra-software/vgpu/reference/hopper-h200.html | 2026-12-08 (kopie van 24-10) | MIG-backed en time-sliced formaten |
+| B28 | NVIDIA AI Enterprise 8: vGPU overview | https://docs.nvidia.com/ai-enterprise/release-8/latest/infra-software/vgpu/overview.html | 2026-12-08 (alleen fragment via zoekresultaat) | Time-sliced MIG-backed alleen op RTX PRO |
+| B29 | NVIDIA AI Enterprise 9: MIG-backed vGPU | https://docs.nvidia.com/ai-enterprise/release-9/latest/infra-software/vgpu/features/mig-backed-vgpu.html | 2026-12-08 (alleen fragment via zoekresultaat) | Hardware-isolatie, Windows-beperking |
+| B30 | NVIDIA AI Enterprise 7: vGPU for Compute features | https://docs.nvidia.com/ai-enterprise/release-7/latest/infra-software/vgpu/features.html | 2026-12-08 (alleen fragment via zoekresultaat) | Geen P2P bij MIG-backed |
+| B31 | NVIDIA AI Enterprise 8: licensing | https://docs.nvidia.com/ai-enterprise/release-8/latest/infra-software/vgpu/licensing.html | 2026-12-08 (kopie van 27-10) | Gedrag zonder licentie |
+| B32 | NVIDIA AI Enterprise 9: licensing | https://docs.nvidia.com/ai-enterprise/release-9/latest/infra-software/vgpu/licensing.html | 2026-12-08 (alleen fragment via zoekresultaat) | Aantal vGPU's per licentie |
+| B33 | NVIDIA Delegated License Service 2.1.0; client licensing guide | https://docs.nvidia.com/license-system/dls/2.1.0/nvidia-dls-user-guide/index.html en https://docs.nvidia.com/vgpu/latest/grid-licensing-user-guide/configuring-nls-licensed-client.html | 2026-12-08 (alleen fragmenten via zoekresultaat) | DLS, node-locked, token |
+| B34 | NVIDIA H200-productpagina; Lenovo Press H200 | https://www.nvidia.com/en-us/data-center/h200/ en https://lenovopress.lenovo.com/lp1944-nvidia-hgx-h200-141gb-gpu en https://www.nvidia.com/es-la/data-center/activate-license/ | 2026-12-08 | Licentie bij H200 NVL, niet bij HGX |
+| B35 | NVIDIA AI Enterprise 9.0 en 9.1 support matrix | https://docs.nvidia.com/ai-enterprise/release-9/latest/support/support-matrix-9/9.0.html en https://docs.nvidia.com/ai-enterprise/release-9/latest/support/support-matrix-9/9.1.html | 2026-12-08 | Hypervisors, driverversies, monitoring |
+| B36 | NVIDIA vGPU user guide: installing and configuring the vGPU Manager | https://docs.nvidia.com/vgpu/latest/grid-vgpu-user-guide/installing-configuring-grid-vgpu.html | 2026-12-08 (kopie van 19-10) | vGPU aanmaken en verwijderen via sysfs |
+| B37 | NVIDIA AI Enterprise 8: host MIG provisioning | https://docs.nvidia.com/ai-enterprise/release-8/latest/infra-software/vgpu/configuration/host-mig-provisioning.html | 2026-12-08 | MIG-commando's op de host |
+| B38 | NVIDIA MIG user guide: getting started | https://docs.nvidia.com/datacenter/tesla/mig-user-guide/latest/getting-started-with-mig.html | 2026-12-08 (kopie van 27-10) | Niet persistent op Hopper, slices verwijderen |
+| B39 | NVIDIA vGPU 20.0 user guide: bekende beperkingen | https://docs.nvidia.com/vgpu/20.0/grid-vgpu-user-guide/ | 2026-12-08 (alleen fragment via zoekresultaat) | HWE-kernel op 22.04 |
+| B40 | NVIDIA gpu-driver-container, `vgpu-manager/` (commit 86e09d3) | https://github.com/NVIDIA/gpu-driver-container/tree/main/vgpu-manager | 2026-12-08 | Image bouwen, pakketten bij het starten, VF's |
+| B41 | NVIDIA vGPU Device Manager, tag v0.5.2 | https://github.com/NVIDIA/vgpu-device-manager/tree/v0.5.2 | 2026-12-08 | Alleen mdev; formaatnamen |
+| B42 | NVIDIA KubeVirt GPU device plugin, tag v1.6.1 | https://github.com/NVIDIA/kubevirt-gpu-device-plugin/tree/v1.6.1 | 2026-12-08 | Ondersteunde drivers |
+| B43 | Ubuntu-supportpagina van een serverfabrikant (HPE) | https://www.hpe.com/ca/en/collaterals/collateral.a50010868enw.html | 2026-12-08 (alleen fragment via zoekresultaat) | Minimale kernel voor nieuwe CPU's |
+| B44 | gVisor: GPU support | https://gvisor.dev/docs/user_guide/gpu | 2026-12-08 | Geen MIG |
+| B45 | OpenStack charm guide: vGPU met SR-IOV | https://docs.openstack.org/charm-guide/latest/admin/vgpu-sriov.html | 2026-12-08 (alleen fragment via zoekresultaat) | Tegenspraak over 22.04 met HWE |
