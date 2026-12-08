@@ -1,0 +1,25 @@
+# NIET GETEST. Time-slicing bovenop 1g.18gb-slices: 2 gebruikers per slice.
+# Geen eigen geheugen en geen foutisolatie tussen die twee.
+# Koppelen: devicePlugin.config.name: device-plugin-delen, default: geen-delen
+# Aanzetten: kubectl label node <node-naam> nvidia.com/device-plugin.config=licht-delen --overwrite
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: device-plugin-delen
+  namespace: gpu-operator
+data:
+  geen-delen: |-
+    version: v1
+    flags:
+      migStrategy: mixed
+  licht-delen: |-
+    version: v1
+    flags:
+      migStrategy: mixed
+    sharing:
+      timeSlicing:
+        renameByDefault: true
+        failRequestsGreaterThanOne: true
+        resources:
+          - name: nvidia.com/mig-1g.18gb
+            replicas: 2

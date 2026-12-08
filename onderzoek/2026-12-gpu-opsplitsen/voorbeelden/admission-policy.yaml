@@ -1,0 +1,31 @@
+# NIET GETEST. Weigert pods met een nvidia-runtimeclass in namespaces met label gpu-beperkt=true.
+# Gewone GPU-aanvragen (resources.limits) hebben met CDI geen runtimeClassName nodig.
+# Controleer eerst of bestaande pods in die namespaces runtimeClassName zetten.
+# Terugdraaien: kubectl delete -f admission-policy.yaml
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: geen-nvidia-runtimeclass
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["pods"]
+  validations:
+    - expression: "!has(object.spec.runtimeClassName) || !object.spec.runtimeClassName.startsWith('nvidia')"
+      message: "Een nvidia runtimeClassName is hier niet toegestaan. Vraag een GPU aan via resources.limits."
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: geen-nvidia-runtimeclass
+spec:
+  policyName: geen-nvidia-runtimeclass
+  validationActions: ["Deny"]
+  matchResources:
+    namespaceSelector:
+      matchLabels:
+        gpu-beperkt: "true"

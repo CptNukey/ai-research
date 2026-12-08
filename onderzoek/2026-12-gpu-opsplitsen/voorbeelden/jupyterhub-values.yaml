@@ -1,0 +1,25 @@
+# NIET GETEST. Fragment voor Zero to JupyterHub 4.4.5: voeg samen met je bestaande values.
+singleuser:
+  # Nodig als de namespace Pod Security 'baseline' afdwingt (zie 04-beheer.md).
+  cloudMetadata:
+    blockWithIptables: false
+  profileList:
+    - display_name: "Zonder GPU"
+      description: "Voor code schrijven en data voorbereiden"
+      default: true
+    - display_name: "GPU klein (18 GB)"
+      description: "Uitproberen en kleine modellen"
+      kubespawner_override:
+        extra_resource_limits:
+          nvidia.com/mig-1g.18gb: "1"
+    - display_name: "GPU middel (35 GB)"
+      description: "Zwaarder werk; beperkt beschikbaar"
+      kubespawner_override:
+        extra_resource_limits:
+          nvidia.com/mig-2g.35gb: "1"
+
+# Stilstaande servers stoppen, zodat de slice vrijkomt.
+cull:
+  enabled: true
+  timeout: 3600   # na 1 uur zonder activiteit
+  every: 600
