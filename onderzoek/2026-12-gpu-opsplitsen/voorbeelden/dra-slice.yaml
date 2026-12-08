@@ -1,0 +1,58 @@
+# NIET GETEST. Alleen voor een cluster met de NVIDIA DRA driver (v0.5.1) en vooraf gemaakte MIG-slices.
+# Niet toepassen op een cluster dat de gewone device plugin gebruikt.
+# extendedResourceName werkt standaard vanaf Kubernetes 1.36.
+apiVersion: resource.k8s.io/v1
+kind: DeviceClass
+metadata:
+  name: mig-1g-18gb.gpu.nvidia.com
+spec:
+  selectors:
+    - cel:
+        expression: >-
+          device.driver == 'gpu.nvidia.com' &&
+          device.attributes['gpu.nvidia.com'].type == 'mig' &&
+          device.attributes['gpu.nvidia.com'].profile == '1g.18gb'
+  extendedResourceName: nvidia.com/mig-1g.18gb
+---
+apiVersion: resource.k8s.io/v1
+kind: ResourceClaimTemplate
+metadata:
+  name: kleine-slice
+  namespace: <onderzoek-namespace>
+spec:
+  spec:
+    devices:
+      requests:
+        - name: gpu
+          exactly:
+            deviceClassName: mig-1g-18gb.gpu.nvidia.com
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: dra-slice-test
+  namespace: <onderzoek-namespace>
+spec:
+  restartPolicy: Never
+  resourceClaims:
+    - name: gpu
+      resourceClaimTemplateName: kleine-slice
+  containers:
+    - name: test
+      image: registry.example.internal/nvidia/k8s/cuda-sample:vectoradd-cuda12.5.0
+      command: ["sh", "-c", "nvidia-smi -L"]
+      resources:
+        claims:
+          - name: gpu
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: gpu-quota-dra
+  namespace: <onderzoek-namespace>
+spec:
+  hard:
+    mig-1g-18gb.gpu.nvidia.com.deviceclass.resource.k8s.io/devices: "2"
+    # de algemene klassen dicht, anders is de grens hierboven te omzeilen
+    mig.nvidia.com.deviceclass.resource.k8s.io/devices: "0"
+    gpu.nvidia.com.deviceclass.resource.k8s.io/devices: "0"

@@ -1,0 +1,44 @@
+# NIET GETEST. Eigen MIG-indeling voor een node met 4x H200.
+# Koppelen: migManager.config.name: mig-onderzoek
+# Toepassen: kubectl label node <node-naam> nvidia.com/mig.config=onderzoek-start --overwrite
+# WAARSCHUWING: eerst al het GPU-werk op de betrokken GPU's stoppen.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mig-onderzoek
+  namespace: gpu-operator
+data:
+  config.yaml: |
+    version: v1
+    mig-configs:
+      # Nodig om terug te kunnen.
+      all-disabled:
+        - devices: all
+          mig-enabled: false
+
+      # Begin: een GPU in slices, drie hele GPU's.
+      onderzoek-start:
+        - devices: [0, 1, 2]
+          mig-enabled: false
+        # klein, middel en groot
+        - devices: [3]
+          mig-enabled: true
+          mig-devices:
+            "1g.18gb": 2
+            "2g.35gb": 1
+            "3g.71gb": 1
+
+      # Later, als er meer vraag is: twee GPU's in slices.
+      onderzoek-uitgebreid:
+        - devices: [0, 1]
+          mig-enabled: false
+        - devices: [2]
+          mig-enabled: true
+          mig-devices:
+            "1g.35gb": 4
+        - devices: [3]
+          mig-enabled: true
+          mig-devices:
+            "1g.18gb": 2
+            "2g.35gb": 1
+            "3g.71gb": 1

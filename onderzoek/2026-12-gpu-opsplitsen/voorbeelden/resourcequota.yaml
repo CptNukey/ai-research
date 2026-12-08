@@ -1,0 +1,16 @@
+# NIET GETEST. Hoeveel GPU-slices een namespace tegelijk mag gebruiken.
+# Wat hier niet staat, is onbegrensd: zet alles wat niet mag op "0"
+# en werk dit bij na een andere MIG-indeling.
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: gpu-quota
+  namespace: <onderzoek-namespace>
+spec:
+  hard:
+    requests.nvidia.com/gpu: "0"
+    requests.nvidia.com/mig-1g.18gb: "2"
+    requests.nvidia.com/mig-1g.18gb.shared: "0"
+    requests.nvidia.com/mig-1g.35gb: "2"
+    requests.nvidia.com/mig-2g.35gb: "1"
+    requests.nvidia.com/mig-3g.71gb: "0"

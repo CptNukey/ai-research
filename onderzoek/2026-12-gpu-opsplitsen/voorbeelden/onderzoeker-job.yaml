@@ -1,0 +1,26 @@
+# NIET GETEST. Korte test: welke GPU-slice ziet de container?
+# kubectl apply -f onderzoeker-job.yaml && kubectl logs -f job/slice-test -n <onderzoek-namespace>
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: slice-test
+  namespace: <onderzoek-namespace>
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 600
+  ttlSecondsAfterFinished: 3600
+  template:
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      containers:
+        - name: test
+          image: registry.example.internal/nvidia/k8s/cuda-sample:vectoradd-cuda12.5.0
+          command: ["sh", "-c", "nvidia-smi -L"]
+          resources:
+            requests:
+              cpu: "1"
+              memory: 2Gi
+            limits:
+              memory: 2Gi
+              nvidia.com/mig-1g.18gb: 1
