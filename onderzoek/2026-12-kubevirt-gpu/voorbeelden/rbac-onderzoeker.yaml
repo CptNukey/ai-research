@@ -1,0 +1,74 @@
+# Minimale rechten: eigen VM zien, starten, stoppen en via SSH bereiken.
+# Geen create/patch op VM's, geen pods, pods/exec, secrets of PVC's.
+# Schema-validatie gedaan; NIET getest op een API-server of cluster.
+# Controleer na toepassen met `kubectl auth can-i --as=<onderzoeker> ...`.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: onderzoek-voorbeeld
+  labels:
+    # Niet getest of virt-launcher met GPU onder "restricted" start; begin zo.
+    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/warn: restricted
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: vm-gebruiker
+  namespace: onderzoek-voorbeeld
+rules:
+  - apiGroups: ["kubevirt.io"]
+    resources: ["virtualmachines", "virtualmachineinstances"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["subresources.kubevirt.io"]
+    resources:
+      - virtualmachines/start
+      - virtualmachines/stop
+      - virtualmachines/restart
+    resourceNames: ["werkstation"]
+    verbs: ["update"]
+  # Voor `virtctl ssh` en `virtctl port-forward` (elke poort van deze VM)
+  - apiGroups: ["subresources.kubevirt.io"]
+    resources:
+      - virtualmachines/portforward
+      - virtualmachineinstances/portforward
+    resourceNames: ["werkstation"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: vm-gebruiker
+  namespace: onderzoek-voorbeeld
+subjects:
+  - kind: User
+    apiGroup: rbac.authorization.k8s.io
+    name: <onderzoeker>
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: vm-gebruiker
+---
+# Nodig om de VM-schijf te klonen uit de namespace met golden images (CDI).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: cdi-cloner
+rules:
+  - apiGroups: ["cdi.kubevirt.io"]
+    resources: ["datavolumes/source"]
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: clone-voor-onderzoek-voorbeeld
+  namespace: vm-images
+subjects:
+  - kind: ServiceAccount
+    name: default
+    namespace: onderzoek-voorbeeld
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: cdi-cloner

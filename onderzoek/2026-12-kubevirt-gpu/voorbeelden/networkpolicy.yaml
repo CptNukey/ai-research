@@ -1,0 +1,78 @@
+# Alles dicht, daarna alleen openzetten wat nodig is.
+# Schema-validatie gedaan; NIET getest op een cluster.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+  namespace: onderzoek-voorbeeld
+spec:
+  podSelector: {}
+  policyTypes: ["Ingress", "Egress"]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-dns
+  namespace: onderzoek-voorbeeld
+spec:
+  podSelector:
+    matchLabels:
+      app: onderzoek-vm
+  policyTypes: ["Egress"]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns   # controleer het label van jullie CoreDNS-pods
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+---
+# virtctl ssh/port-forward loopt via virt-api naar de VM
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-ssh-via-virt-api
+  namespace: onderzoek-voorbeeld
+spec:
+  podSelector:
+    matchLabels:
+      app: onderzoek-vm
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kubevirt
+          podSelector:
+            matchLabels:
+              kubevirt.io: virt-api
+      ports:
+        - protocol: TCP
+          port: 22
+---
+# Pakketmirror buiten het cluster. 192.0.2.10 is een voorbeeldadres.
+# Draait de mirror IN het cluster, gebruik dan namespaceSelector/podSelector:
+# ipBlock-regels gelden bij Cilium niet vanzelf voor pods binnen het cluster.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-pakketmirror
+  namespace: onderzoek-voorbeeld
+spec:
+  podSelector:
+    matchLabels:
+      app: onderzoek-vm
+  policyTypes: ["Egress"]
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 192.0.2.10/32
+      ports:
+        - protocol: TCP
+          port: 443

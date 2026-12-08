@@ -24,4 +24,4 @@ templates/           sjabloon voor een nieuw onderzoek
 
 | Onderzoek | Vraag | Status | Laatst bijgewerkt |
 |---|---|---|---|
-| _nog geen_ | | | |
+| [KubeVirt met H200-GPU's](onderzoek/2026-12-kubevirt-gpu/README.md) | Kunnen onderzoekers dichtgezette GPU-VM's krijgen in plaats van JupyterHub? | afgerond | 2026-12-08 |
