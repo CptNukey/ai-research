@@ -1,0 +1,80 @@
+# NIET GETEST op een cluster. Training als Job, los van de notebook. Vervang <team> en <labelkolom>.
+#
+# 1. Code klaarzetten:  kubectl create configmap training-code --from-file=train.py -n onderzoek-<team>
+# 2. Starten:           kubectl create -f trainingsjob.yaml
+# 3. Volgen:            kubectl get workloads -n onderzoek-<team>
+#                       kubectl logs -f job/training -n onderzoek-<team>
+# 4. Opruimen:          kubectl delete job training -n onderzoek-<team>   (resultaten blijven op het volume)
+#
+# De volume claims 'data' en 'resultaten' moeten al bestaan.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: training
+  namespace: onderzoek-<team>
+  labels:
+    kueue.x-k8s.io/queue-name: training
+spec:
+  backoffLimit: 2                 # train.py gaat na een herstart verder vanaf het checkpoint
+  activeDeadlineSeconds: 86400
+  template:
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 100
+        fsGroup: 100
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: train
+          image: registry.example.internal/onderzoek/pytorch-notebook:2.14.1-1
+          command:
+            - python
+            - /code/train.py
+            - --data=/data/train.csv
+            - --label=<labelkolom>
+            - --out=/resultaten/run-1
+          env:
+            - name: HF_HUB_OFFLINE
+              value: "1"
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: "4"
+              memory: 32Gi
+              nvidia.com/mig-3g.71gb: 1
+            limits:
+              memory: 32Gi
+              nvidia.com/mig-3g.71gb: 1
+          volumeMounts:
+            - name: code
+              mountPath: /code
+              readOnly: true
+            - name: data
+              mountPath: /data
+              readOnly: true
+            - name: resultaten
+              mountPath: /resultaten
+            - name: dshm
+              mountPath: /dev/shm
+      volumes:
+        - name: code
+          configMap:
+            name: training-code
+        - name: data
+          persistentVolumeClaim:
+            claimName: data
+            readOnly: true
+        - name: resultaten
+          persistentVolumeClaim:
+            claimName: resultaten
+        - name: dshm
+          emptyDir:
+            medium: Memory
+            sizeLimit: 8Gi

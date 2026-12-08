@@ -1,0 +1,93 @@
+# NIET GETEST op een cluster. Fragment voor Zero to JupyterHub 4.4.5: voeg samen met je bestaande values.
+# Vervang alles tussen < > en de .example.internal-namen.
+hub:
+  config:
+    KubeSpawner:
+      # Strenger dan de chart-standaard; voldoet aan Pod Security 'restricted'.
+      container_security_context:
+        runAsNonRoot: true
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: ["ALL"]
+        seccompProfile:
+          type: RuntimeDefault
+
+singleuser:
+  image:
+    name: registry.example.internal/onderzoek/pytorch-notebook
+    tag: "2.14.1-1"
+  # De standaard-initcontainer vraagt NET_ADMIN; dat weigert Pod Security 'baseline'.
+  cloudMetadata:
+    blockWithIptables: false
+
+  cpu:
+    guarantee: 1
+    limit: 4
+  memory:
+    guarantee: 8G
+    limit: 24G
+
+  extraEnv:
+    PIP_INDEX_URL: "https://pypi.example.internal/simple"
+    HF_HUB_OFFLINE: "1"
+    HF_HUB_DISABLE_TELEMETRY: "1"
+
+  storage:
+    capacity: 50Gi
+    extraVolumes:
+      # Gedeeld geheugen voor DataLoader-processen; telt mee voor de geheugenlimiet.
+      - name: dshm
+        emptyDir:
+          medium: Memory
+          sizeLimit: 8Gi
+      # Deze volume claim moet al bestaan in de namespace van JupyterHub.
+      - name: modellen
+        persistentVolumeClaim:
+          claimName: modellen
+          readOnly: true
+    extraVolumeMounts:
+      - name: dshm
+        mountPath: /dev/shm
+      - name: modellen
+        mountPath: /models
+        readOnly: true
+
+  profileList:
+    - display_name: "Zonder GPU"
+      description: "Code schrijven en data voorbereiden"
+      default: true
+    - display_name: "GPU klein (18 GB)"
+      description: "Uitproberen en kleine modellen"
+      kubespawner_override:
+        extra_resource_limits:
+          nvidia.com/mig-1g.18gb: "1"
+    - display_name: "GPU middel (35 GB)"
+      description: "Zwaarder interactief werk; beperkt beschikbaar"
+      kubespawner_override:
+        extra_resource_limits:
+          nvidia.com/mig-2g.35gb: "1"
+
+  networkPolicy:
+    enabled: true
+    # Standaard mag een notebook naar publieke adressen; zet dat dicht en sta alleen toe wat nodig is.
+    egressAllowRules:
+      nonPrivateIPs: false
+      privateIPs: false
+      cloudMetadataServer: false
+    egress:
+      # Interne pakketindex. Pas namespace, labels en poort aan
+      # (staat de index buiten het cluster, gebruik dan een ipBlock).
+      - to:
+          - namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: <namespace-pakketindex>
+        ports:
+          - protocol: TCP
+            port: 443
+
+# Stilstaande servers stoppen, zodat de slice vrijkomt.
+cull:
+  enabled: true
+  timeout: 3600
+  every: 600
+  maxAge: 28800   # uiterlijk na 8 uur, ook als er nog iets draait; lange trainingen horen in een Job

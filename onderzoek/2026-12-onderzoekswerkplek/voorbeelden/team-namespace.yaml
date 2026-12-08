@@ -1,0 +1,74 @@
+# NIET GETEST. Een afgeschermde namespace per team voor trainingsjobs. Vervang <team> en <groep-onderzoekers>.
+# Terugdraaien: kubectl delete -f team-namespace.yaml
+# LET OP: dat verwijdert de namespace met alle jobs en volume claims, en daarmee mogelijk de data.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: onderzoek-<team>
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    onderzoek: "true"
+    gpu-beperkt: "true"   # voor de admission policy uit het onderzoek over GPU opsplitsen
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: grenzen
+  namespace: onderzoek-<team>
+spec:
+  hard:
+    requests.cpu: "16"
+    requests.memory: 128Gi
+    limits.memory: 128Gi
+    persistentvolumeclaims: "5"
+    # Wat hier niet staat, is onbegrensd: zet alles wat niet mag op "0".
+    requests.nvidia.com/gpu: "0"
+    requests.nvidia.com/mig-1g.18gb: "0"
+    requests.nvidia.com/mig-1g.35gb: "0"
+    requests.nvidia.com/mig-2g.35gb: "0"
+    requests.nvidia.com/mig-3g.71gb: "1"
+---
+# Trainingsjobs hebben geen netwerk nodig: code, data en pakketten staan al klaar.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: geen-verkeer
+  namespace: onderzoek-<team>
+spec:
+  podSelector: {}
+  policyTypes: ["Ingress", "Egress"]
+---
+# Wie jobs mag aanmaken, kan elk volume en secret in deze namespace in een pod koppelen.
+# Zet er daarom alleen data in die het hele team mag zien.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: onderzoeker
+  namespace: onderzoek-<team>
+rules:
+  - apiGroups: ["batch"]
+    resources: ["jobs"]
+    verbs: ["get", "list", "watch", "create", "delete"]
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    verbs: ["get", "list", "create", "update", "delete"]
+  - apiGroups: [""]
+    resources: ["pods", "pods/log", "events", "persistentvolumeclaims"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["kueue.x-k8s.io"]
+    resources: ["localqueues", "workloads"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: onderzoeker
+  namespace: onderzoek-<team>
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: onderzoeker
+subjects:
+  - apiGroup: rbac.authorization.k8s.io
+    kind: Group
+    name: <groep-onderzoekers>
