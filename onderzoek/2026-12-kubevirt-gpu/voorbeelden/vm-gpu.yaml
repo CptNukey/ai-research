@@ -1,0 +1,74 @@
+# Onderzoekers-VM met 1 passthrough-GPU.
+# Schema-validatie gedaan; NIET getest op een cluster met KubeVirt of GPU's.
+# Vervang <GPU_RESOURCE_NAME>, en pas CPU, geheugen en schijf aan.
+apiVersion: kubevirt.io/v1
+kind: VirtualMachine
+metadata:
+  name: werkstation
+  namespace: onderzoek-voorbeeld
+spec:
+  # Manual: starten en stoppen via virtctl; uitschakelen in de VM blijft uit.
+  runStrategy: Manual
+  dataVolumeTemplates:
+    - metadata:
+        name: werkstation-root
+      spec:
+        sourceRef:
+          kind: DataSource
+          name: ubuntu-gpu-golden
+          namespace: vm-images
+        storage:
+          resources:
+            requests:
+              storage: 200Gi
+  template:
+    metadata:
+      labels:
+        app: onderzoek-vm
+    spec:
+      domain:
+        cpu:
+          model: host-passthrough   # relevant voor grote GPU-BAR's
+          cores: 16
+        memory:
+          guest: 128Gi
+        firmware:
+          bootloader:
+            efi:
+              secureBoot: false     # eerst werkend krijgen, daarna Secure Boot testen
+        devices:
+          autoattachGraphicsDevice: false  # geen VNC
+          disks:
+            - name: root
+              disk:
+                bus: virtio
+            - name: cloudinit
+              disk:
+                bus: virtio
+          interfaces:
+            - name: default
+              masquerade: {}
+              ports:
+                - port: 22
+          gpus:
+            - name: gpu0
+              deviceName: nvidia.com/<GPU_RESOURCE_NAME>
+      networks:
+        - name: default
+          pod: {}
+      accessCredentials:
+        - sshPublicKey:
+            source:
+              secret:
+                secretName: onderzoeker-ssh-key
+            propagationMethod:
+              noCloud: {}
+      volumes:
+        - name: root
+          dataVolume:
+            name: werkstation-root
+        - name: cloudinit
+          cloudInitNoCloud:
+            userData: |
+              #cloud-config
+              ssh_pwauth: false

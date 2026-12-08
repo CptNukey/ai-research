@@ -1,0 +1,32 @@
+# KubeVirt v1.10.0, aangescherpt voor onderzoekers-VM's met passthrough-GPU's.
+# Schema-validatie gedaan; NIET getest op een cluster met KubeVirt of GPU's.
+apiVersion: kubevirt.io/v1
+kind: KubeVirt
+metadata:
+  name: kubevirt
+  namespace: kubevirt
+spec:
+  imagePullPolicy: IfNotPresent
+  uninstallStrategy: BlockUninstallIfWorkloadsExist  # niet te verwijderen zolang er VM's zijn
+  configuration:
+    # Kubernetes-rollen admin/edit/view krijgen NIET vanzelf KubeVirt-rechten.
+    # Let op: bestaande gebruikers van KubeVirt verliezen die rechten dan ook.
+    roleAggregationStrategy: Manual
+    developerConfiguration:
+      featureGates:
+        - OptOutRoleAggregation  # Beta in v1.10 (standaard aan), hier expliciet
+    virtTemplateDeployment:
+      enabled: false             # niet nodig; scheelt componenten, rechten en images
+    virtualMachineOptions:
+      disableSerialConsoleLog: {}  # geen console-uitvoer in pod-logs
+    seccompConfiguration:
+      virtualMachineInstanceProfile:
+        customProfile:
+          runtimeDefaultProfile: true
+    permittedHostDevices:
+      pciHostDevices:
+        # <DEVICE_ID>: zie `lspci -nn -d 10de:` op de node
+        # <GPU_RESOURCE_NAME>: zie .status.allocatable van de node na vm-passthrough
+        - pciVendorSelector: "10DE:<DEVICE_ID>"
+          resourceName: "nvidia.com/<GPU_RESOURCE_NAME>"
+          externalResourceProvider: true  # de sandbox device plugin levert de resource

@@ -1,0 +1,40 @@
+# Alleen virt-controller (dus een VirtualMachine) mag pods met een passthrough-GPU maken.
+# Zonder dit kan iedereen met "pods create" de GPU-resource rechtstreeks aanvragen.
+# De logica van de CEL-expressie is los getest; NIET getest op een API-server of cluster.
+# Zet validationActions eerst op ["Warn"] om te controleren dat VM's blijven starten.
+# Vervang EXAMPLE_PASSTHROUGH_GPU door de echte resourcenaam.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: passthrough-gpu-alleen-via-kubevirt
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE"]
+        resources: ["pods"]
+  variables:
+    - name: gpuResources
+      expression: "['nvidia.com/EXAMPLE_PASSTHROUGH_GPU']"
+    - name: containers
+      expression: >-
+        has(object.spec.initContainers)
+        ? object.spec.containers + object.spec.initContainers
+        : object.spec.containers
+  validations:
+    - expression: >-
+        request.userInfo.username == 'system:serviceaccount:kubevirt:kubevirt-controller' ||
+        !variables.containers.exists(c, has(c.resources) && (
+        (has(c.resources.limits) && c.resources.limits.exists(r, r in variables.gpuResources)) ||
+        (has(c.resources.requests) && c.resources.requests.exists(r, r in variables.gpuResources))))
+      message: "Passthrough-GPU's mogen alleen via een KubeVirt VirtualMachine worden gebruikt."
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: passthrough-gpu-alleen-via-kubevirt
+spec:
+  policyName: passthrough-gpu-alleen-via-kubevirt
+  validationActions: ["Deny"]
