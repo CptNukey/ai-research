@@ -1,0 +1,27 @@
+# ai-research
+
+Onderzoeken naar specifieke technische vragen, uitgevoerd door Claude en beoordeeld via pull requests.
+
+De regels staan in [CLAUDE.md](CLAUDE.md).
+
+## Een onderzoek aanvragen
+
+1. Maak een issue met het sjabloon **Onderzoeksvraag** (of stel de vraag direct in de chat).
+2. Zeg in de chat bijvoorbeeld: *"Pak issue 3 op in CptNukey/ai-research, volgens CLAUDE.md."*
+   Claude start niet vanzelf wanneer er een issue wordt aangemaakt.
+3. Beoordeel de pull request. Geef opmerkingen of merge.
+
+## Structuur
+
+```
+CLAUDE.md            regels
+onderzoek/           één map per onderzoek (JJJJ-MM-korte-naam)
+templates/           sjabloon voor een nieuw onderzoek
+.github/             sjablonen voor issues en pull requests
+```
+
+## Index
+
+| Onderzoek | Vraag | Status | Laatst bijgewerkt |
+|---|---|---|---|
+| _nog geen_ | | | |
