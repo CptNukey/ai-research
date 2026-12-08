@@ -24,4 +24,5 @@ templates/           sjabloon voor een nieuw onderzoek
 
 | Onderzoek | Vraag | Status | Laatst bijgewerkt |
 |---|---|---|---|
+| [Alternatieven voor KubeVirt](onderzoek/2026-12-onderzoekswerkplek/README.md) | Hoe werken onderzoekers air-gapped met een deel van een GPU, zonder VM's: trainen en modellen gebruiken met PyTorch? | afgerond | 2026-12-08 |
 | [KubeVirt met H200-GPU's](onderzoek/2026-12-kubevirt-gpu/README.md) | Kunnen onderzoekers dichtgezette GPU-VM's krijgen in plaats van JupyterHub, ook met een deel van een GPU (MIG, vGPU)? | afgerond | 2026-12-08 |

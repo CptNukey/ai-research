@@ -1,0 +1,35 @@
+# NIET GETEST. Wachtrij voor trainingsjobs (Kueue 0.21.0). Kueue moet al geïnstalleerd zijn.
+# De getallen zijn voorbeelden. De wachtrij telt alleen wat via de wachtrij loopt: geef jobs dus
+# een ander MIG-profiel dan de notebooks (hier 3g.71gb voor jobs, 1g en 2g voor notebooks).
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: ResourceFlavor
+metadata:
+  name: gpu-node
+---
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: ClusterQueue
+metadata:
+  name: training
+spec:
+  namespaceSelector:
+    matchLabels:
+      onderzoek: "true"
+  resourceGroups:
+    - coveredResources: ["cpu", "memory", "nvidia.com/mig-3g.71gb"]
+      flavors:
+        - name: gpu-node
+          resources:
+            - name: cpu
+              nominalQuota: 16
+            - name: memory
+              nominalQuota: 128Gi
+            - name: nvidia.com/mig-3g.71gb
+              nominalQuota: 1
+---
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: LocalQueue
+metadata:
+  name: training
+  namespace: onderzoek-<team>
+spec:
+  clusterQueue: training
