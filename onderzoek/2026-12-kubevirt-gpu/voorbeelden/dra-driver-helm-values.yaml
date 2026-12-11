@@ -1,0 +1,34 @@
+# Helm-waarden voor de NVIDIA DRA driver (chart 0.5.1, appVersion 0.5.1): alleen GPU's, met VFIO-passthrough
+# voor KubeVirt. Dit is de zelfstandige chart; met de GPU Operator (GPUCluster) gebruik je in plaats daarvan
+# gpucluster-passthrough-patch.yaml.
+# Sleutels gecontroleerd tegen values.yaml van de chart (tag v0.5.1); NIET getest op een cluster.
+#
+#   helm upgrade -i dra-driver-nvidia-gpu \
+#     oci://registry.example.internal/dra-driver-nvidia/charts/dra-driver-nvidia-gpu \
+#     --version 0.5.1 --namespace dra-driver-nvidia-gpu --create-namespace \
+#     -f dra-driver-helm-values.yaml
+#
+# (Het origineel staat op oci://registry.k8s.io/dra-driver-nvidia/charts/dra-driver-nvidia-gpu; spiegel het
+# naar de interne registry en zet image.repository daarnaar.)
+image:
+  repository: registry.example.internal/dra-driver-nvidia/dra-driver-nvidia-gpu
+  tag: v0.5.1
+
+# `/` voor een driver die op de host is geïnstalleerd; `/run/nvidia/driver` als de GPU Operator de driver beheert.
+nvidiaDriverRoot: /
+
+# Zonder deze regel schakelt de chart GPU-allocatie niet in.
+gpuResourcesEnabledOverride: true
+
+resources:
+  gpus:
+    enabled: true
+  computeDomains:
+    enabled: false      # alleen voor Multi-Node NVLink (GB200 NVL72 e.d.)
+
+featureGates:
+  PassthroughSupport: true   # Alpha, standaard uit; levert vfio.gpu.nvidia.com
+  DeviceMetadata: true       # Alpha, standaard uit; vraagt PassthroughSupport; PCI-adres voor KubeVirt
+  # Niet combineren met PassthroughSupport (de driver weigert te starten): DynamicMIG, NVMLDeviceHealthCheck.
+  # Optioneel op HGX/NVL met NVSwitch, vraagt Fabric Manager met FABRIC_MODE=1:
+  # FabricManagerPartitioning: true

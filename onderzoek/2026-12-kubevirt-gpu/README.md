@@ -12,11 +12,15 @@ Vervolgvraag (8-12-2026): kan een VM ook een MIG-slice of een ander deel van een
 
 Vervolgvraag (11-12-2026): kan vGPU ook met MIG gecombineerd worden, en kan dat met KubeVirt? Doel: een VM-achtig aanbod voor gebruikers.
 
+Vervolgvraag (11-12-2026, tweede): hoe werkt KubeVirt met Dynamic Resource Allocation (DRA), kan MIG dan nog of moet alles anders, en wat zijn opzet, voorbeelden, voor- en nadelen?
+
 ## Antwoord en advies
 
 **Ja. Een VM hoeft geen hele GPU te krijgen: met NVIDIA vGPU kan elke VM een MIG-slice krijgen, tot 7 VM's per H200.** Gewone PCI passthrough kan alleen hele GPU's geven. Uitwerking: [05-gpu-delen-mig-vgpu.md](05-gpu-delen-mig-vgpu.md).
 
 **Vervolg (11-12-2026): vGPU en MIG combineren kan en werkt met KubeVirt (MIG-backed vGPU). Je kunt verschillende formaten naast elkaar op één H200 zetten. MIG-backed en time-sliced op dezelfde GPU kan niet.** Uitwerking: [06-vgpu-met-mig-combineren.md](06-vgpu-met-mig-combineren.md).
+
+**Vervolg (11-12-2026, DRA): met DRA krijgt een VM een hele GPU, geen deel van een GPU. MIG blijft bruikbaar voor containers, maar een MIG-slice naar een VM kan met de NVIDIA DRA driver (v0.5.1) niet. Voor VM's met een deel van een GPU blijft MIG-backed vGPU met de device plugin nodig. Overstappen naar DRA is een nieuwe opzet (`GPUCluster` in plaats van `ClusterPolicy`, geen device plugin) en de NVIDIA-kant is Alpha.** Uitwerking: [07-dra-met-kubevirt.md](07-dra-met-kubevirt.md).
 
 Of het past, hangt af van drie dingen:
 
@@ -117,6 +121,14 @@ Markering: **G** = gedocumenteerd, **A** = afgeleid (eigen conclusie). `[Bn]` ve
 | 17 | MIG-backed en time-sliced kunnen niet op dezelfde GPU: voor time-sliced moet MIG uit, en de vGPU Device Manager weigert de mix. NVIDIA schrijft het nergens uitdrukkelijk | G | B48, B49, B41 |
 | 18 | Bij route A krijgt elk vGPU-type een eigen resource, dus een VM kan zijn formaat kiezen | A | B42, B2 |
 | 19 | NVIDIA's licentiepagina spreekt zichzelf tegen over de telling (per vGPU of 16 per GPU) | G | B32 |
+| 20 | KubeVirt v1.10.0 koppelt via DRA een PCI-device of, als de driver een `mdevUUID` geeft, een vGPU aan een VM; `permittedHostDevices` is dan niet nodig | G | B6, B3 |
+| 21 | NVIDIA's procedure voor KubeVirt met DRA geeft alleen hele GPU's aan VM's; MIG valt er buiten | G | B54 |
+| 22 | In de code van de NVIDIA DRA driver v0.5.1 staat geen vGPU-, mdev- of SR-IOV-ondersteuning, en een GPU met MIG-slices wordt niet als VFIO-device aangeboden | A | B52 |
+| 23 | Statische MIG werkt met de DRA driver voor containers zonder feature gate; `DynamicMIG` is Alpha en sluit `PassthroughSupport` uit | G | B52 |
+| 24 | Met DRA kunnen containers en VM's op één node, met een race tussen een container-claim en een VM-claim op dezelfde GPU; de device plugin mag er niet naast | G | B54, B52 |
+| 25 | De GPU Operator bedient DRA via `GPUCluster`; `ClusterPolicy` en `GPUCluster` kunnen niet naast elkaar en NVIDIA beschrijft alleen een nieuwe installatie | G | B51, B55 |
+| 26 | De vGPU-route (sandbox device plugin, vGPU Device Manager) hoort bij `ClusterPolicy` en past dus niet bij `GPUCluster` | A | B51, B55 |
+| 27 | Metadata voor KubeVirt (KEP-5304) is werk van de driver, zonder Kubernetes-featuregate; NVIDIA's schakelaars `PassthroughSupport` en `DeviceMetadata` zijn Alpha | G | B56, B52 |
 
 ## Hoofdstukken
 
@@ -128,6 +140,7 @@ Markering: **G** = gedocumenteerd, **A** = afgeleid (eigen conclusie). `[Bn]` ve
 | [04-migratie-jupyterhub.md](04-migratie-jupyterhub.md) | Wat je verliest en wint, alternatieven, proefplan |
 | [05-gpu-delen-mig-vgpu.md](05-gpu-delen-mig-vgpu.md) | MIG-slices per VM: formaten, licentie, twee routes, stappen |
 | [06-vgpu-met-mig-combineren.md](06-vgpu-met-mig-combineren.md) | MIG-backed vGPU: gemengde formaten, configuratie, beperkingen, VM-aanbod naast inference |
+| [07-dra-met-kubevirt.md](07-dra-met-kubevirt.md) | DRA met KubeVirt: werking, wat er met MIG kan, wat er anders wordt, opzet, voor- en nadelen |
 
 ## Voorbeelden
 
@@ -141,6 +154,11 @@ Markering: **G** = gedocumenteerd, **A** = afgeleid (eigen conclusie). `[Bn]` ve
 | [kubevirt-vgpu-sriov.yaml](voorbeelden/kubevirt-vgpu-sriov.yaml) | Tegen het CRD-schema van v1.10.0 (vGPU route B) |
 | [vgpu-device-manager-gemengd.yaml](voorbeelden/vgpu-device-manager-gemengd.yaml) | Kubernetes-schema, regels van vGPU Device Manager v0.5.2 nagebootst in Python, `ClusterPolicy`-patch tegen het CRD van v26.7.3 |
 | [kubevirt-vgpu-mig-gemengd.yaml](voorbeelden/kubevirt-vgpu-mig-gemengd.yaml) | Tegen het CRD-schema van v1.10.0 (vGPU route A, meerdere formaten) |
+| [dra-vfio-claimtemplates.yaml](voorbeelden/dra-vfio-claimtemplates.yaml) | Kubernetes 1.35-schema (`resource.k8s.io/v1`); verwijzingen naar de VM nagegaan; `VfioDeviceConfig` volgt de gids van de driver en is niet schema-gecontroleerd |
+| [dra-vm-gpu.yaml](voorbeelden/dra-vm-gpu.yaml) | Tegen het CRD-schema van v1.10.0 (DRA-velden `resourceClaims` en `gpus`) |
+| [dra-mig-container.yaml](voorbeelden/dra-mig-container.yaml) | Kubernetes 1.35-schema |
+| [dra-driver-helm-values.yaml](voorbeelden/dra-driver-helm-values.yaml) | Sleutels bestaan in `values.yaml` van chart 0.5.1, feature gates bestaan in de code van v0.5.1 en de verboden combinaties zijn vermeden |
+| [gpucluster-passthrough-patch.yaml](voorbeelden/gpucluster-passthrough-patch.yaml) | Strikt tegen het `GPUCluster`-CRD van v26.7.3 |
 | [blokkeer-gpu-in-pods.yaml](voorbeelden/blokkeer-gpu-in-pods.yaml) | Schema, plus de CEL-logica in 7 gevallen met `cel-python` |
 | [images.txt](voorbeelden/images.txt) | Images om te spiegelen |
 
@@ -158,6 +176,8 @@ Een schemacontrole vindt typefouten in veldnamen. Ze zegt niet dat het op een cl
 | Ubuntu cloud image, NVIDIA-driver voor de VM, pakketten | zelf te kiezen | Eigen mirror |
 | Alleen vGPU: vGPU Manager en guest driver | passend bij elkaar, bv. uit AI Enterprise Infra 9.1 | NVIDIA-licentieportaal (account nodig) |
 | Alleen vGPU: Delegated License Service | niet opgezocht | NVIDIA-licentieportaal |
+| Alleen DRA: NVIDIA DRA driver, image | v0.5.1 | `registry.k8s.io/dra-driver-nvidia/dra-driver-nvidia-gpu` (bij de GPU Operator: `nvcr.io/nvidia/dra-driver-nvidia-gpu`) |
+| Alleen DRA: Helm-chart van de driver | 0.5.1 | `oci://registry.k8s.io/dra-driver-nvidia/charts/dra-driver-nvidia-gpu` |
 
 De volledige lijst staat in [02-installatie-airgapped.md](02-installatie-airgapped.md). Container-images komen niet via GitHub; die moeten via jullie eigen importroute in de interne registry.
 
@@ -171,6 +191,10 @@ De volledige lijst staat in [02-installatie-airgapped.md](02-installatie-airgapp
 - **Niet gevonden:** NVIDIA's lijst met geldige MIG-combinaties voor H200 (alleen een voorbeeld voor een B200).
 - **Tegenspraak in bronnen:** NVIDIA's licentiepagina over hoeveel licenties een vGPU kost (per vGPU of 16 per GPU), zie [hoofdstuk 6](06-vgpu-met-mig-combineren.md#licentie-de-telling-is-onduidelijk).
 - **Tegenspraak in bronnen:** de KubeVirt-gebruikersdocumentatie beschrijft een ingebouwde beveiliging op host devices die niet in de code van v1.10.0 staat.
+- **Tegenspraak in bronnen:** het pad en het stadium van de DRA-metadata-bestanden verschillen tussen de KEP en de Kubernetes-documentatie; de code van KubeVirt v1.10.0 volgt de documentatie. Zie [hoofdstuk 7](07-dra-met-kubevirt.md#open-punten).
+- **Niet getest, en deels alleen uit code afgeleid:** een GPU met MIG-slices voor containers naast een GPU zonder MIG voor VM's op dezelfde node (DRA).
+- **Niet geverifieerd:** welke Kubernetes-versie de metadata-bestanden nodig heeft met driver v0.5.1.
+- **Niet uitgezocht:** de overige images van de `GPUCluster`-route en of de zelfstandige DRA-chart naast `ClusterPolicy` samengaat met vGPU-nodes.
 
 ## Volgende stappen
 
@@ -188,3 +212,4 @@ Mogelijk vervolgonderzoek: Kata Containers met GPU passthrough, waarbij JupyterH
 | 2026-12-08 | Eerste versie: passthrough |
 | 2026-12-08 | Toegevoegd: een GPU delen met vGPU (hoofdstuk 5). Advies gewijzigd van passthrough naar MIG-backed vGPU, omdat een hele GPU per VM niet gewenst is. Gecorrigeerd: eerder stond dat vGPU op Ubuntu 24.04 en nieuwer afvalt; het kan technisch wel, buiten de GPU Operator om. |
 | 2026-12-11 | Toegevoegd: vGPU en MIG combineren, gemengde formaten en een VM-aanbod naast inference (hoofdstuk 6). Gewijzigd in hoofdstuk 5: de licentietelling (NVIDIA's pagina is tegenstrijdig; eerder stond dat één licentie 16 vGPU's per GPU dekt) en de opmerking over P2P (alleen als fragment van een oudere pagina gelezen). Het advies is niet veranderd. |
+| 2026-12-11 | Toegevoegd: KubeVirt met DRA (hoofdstuk 7): werking, MIG, wat er anders wordt, opzet, voor- en nadelen, vijf voorbeelden. Hoofdstuk 1 verwijst nu naar hoofdstuk 7. Het advies is niet veranderd: voor VM's met een deel van een GPU blijft MIG-backed vGPU de route; DRA geeft een hele GPU per VM. |

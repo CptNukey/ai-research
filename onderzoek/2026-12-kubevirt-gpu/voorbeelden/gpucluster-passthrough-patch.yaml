@@ -1,0 +1,24 @@
+# Merge-patch voor de GPUCluster van de GPU Operator v26.7.3 (draDriver v0.5.1): VFIO-passthrough voor KubeVirt aanzetten.
+# Veldnamen gecontroleerd tegen het CRD (nvidia.com/v1alpha1 GPUCluster); NIET getest op een cluster.
+#
+#   kubectl patch gpucluster gpu-cluster --type merge --patch-file gpucluster-passthrough-patch.yaml
+#   kubectl get gpucluster gpu-cluster        # wacht tot STATUS "ready" toont
+#
+# Let op: dcgm en dcgmExporter uitzetten stopt de GPU-metrics van de operator op ALLE nodes van deze GPUCluster.
+# Het CRD kent geen instelling per node. Volgens de operatorcode (v26.7.3) gebruiken de onderdelen per node de labels
+# nvidia.com/gpu.deploy.dcgm-dra en nvidia.com/gpu.deploy.dcgm-exporter-dra, en overschrijft de operator een label dat
+# al een waarde heeft niet. Per node uitzetten kan dan misschien met die labels op "false" (afgeleid, niet getest).
+# Zie hoofdstuk 7, "Wat er anders wordt".
+# Terugdraaien: dezelfde patch met true voor dcgm en dcgmExporter, en computeDomains terug op wat
+# `kubectl get gpucluster gpu-cluster -o yaml` eerder liet zien.
+spec:
+  draDriver:
+    featureGates:
+      PassthroughSupport: true
+      DeviceMetadata: true
+    computeDomains:
+      enabled: false
+  dcgm:
+    enabled: false
+  dcgmExporter:
+    enabled: false

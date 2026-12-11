@@ -30,6 +30,13 @@ nvcr.io/nvidia/cloud-native/k8s-driver-manager:v0.12.1
 nvcr.io/nvidia/kubevirt-gpu-device-plugin:v1.6.1
 registry.k8s.io/nfd/node-feature-discovery:v0.20.1
 
+# Alleen voor de DRA-route (hoofdstuk 7): NVIDIA DRA driver v0.5.1
+registry.k8s.io/dra-driver-nvidia/dra-driver-nvidia-gpu:v0.5.1
+# Bij installatie via de GPU Operator (GPUCluster) staat het image in de operatorwaarden op nvcr.io:
+nvcr.io/nvidia/dra-driver-nvidia-gpu:v0.5.1
+# Helm-chart (geen image; als OCI-artefact spiegelen): oci://registry.k8s.io/dra-driver-nvidia/charts/dra-driver-nvidia-gpu, versie 0.5.1
+# Niet uitgezocht: welke andere images de GPUCluster-route nodig heeft (driver, container toolkit, DCGM, validator)
+
 # Alleen voor vGPU route A (kernel < 6.0), naast de images hierboven
 nvcr.io/nvidia/cloud-native/vgpu-device-manager:v0.5.2
 # Zelf te bouwen en te pushen (niet publiek beschikbaar):

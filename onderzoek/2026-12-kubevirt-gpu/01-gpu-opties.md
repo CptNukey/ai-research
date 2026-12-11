@@ -95,3 +95,5 @@ Waarom nog niet:
 - De DRA-variant van de operator (`GPUCluster`) kan niet naast `ClusterPolicy` bestaan, en vraagt Kubernetes 1.34.2+ en driver 580+. **G** [B13]
 
 De gids [B19] komt van de ontwikkelbranch (na v0.5.1). Controleer de details tegen de versie die je installeert.
+
+Uitwerking (werking, MIG, opzet, voor- en nadelen): [07-dra-met-kubevirt.md](07-dra-met-kubevirt.md). Kort: een VM krijgt via DRA een hele GPU, geen deel van een GPU.

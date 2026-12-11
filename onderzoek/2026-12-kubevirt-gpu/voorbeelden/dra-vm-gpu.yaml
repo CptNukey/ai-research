@@ -1,0 +1,89 @@
+# Onderzoekers-VM met een hele GPU via DRA (KubeVirt v1.10.0, NVIDIA DRA driver v0.5.1).
+# Schema-validatie gedaan; NIET getest op een cluster met KubeVirt, DRA-driver of GPU's.
+# Vereist: ResourceClaimTemplate `vfio-gpu-1` uit dra-vfio-claimtemplates.yaml in dezelfde namespace.
+# Geen `permittedHostDevices` nodig: bij DRA-GPU's slaat KubeVirt die controle over.
+# De feature gate `GPUsWithDRA` staat in KubeVirt v1.10.0 standaard aan (Beta).
+#
+# De drie namen moeten naar elkaar verwijzen:
+#   resourceClaims[].resourceClaimTemplateName -> metadata.name van de ResourceClaimTemplate
+#   gpus[].claimName                            -> resourceClaims[].name
+#   gpus[].requestName                          -> naam van de request in de template (hier gpu0)
+apiVersion: kubevirt.io/v1
+kind: VirtualMachine
+metadata:
+  name: werkstation-dra
+  namespace: onderzoek-voorbeeld
+spec:
+  runStrategy: Manual
+  dataVolumeTemplates:
+    - metadata:
+        name: werkstation-dra-root
+      spec:
+        sourceRef:
+          kind: DataSource
+          name: ubuntu-gpu-golden
+          namespace: vm-images
+        storage:
+          resources:
+            requests:
+              storage: 200Gi
+  template:
+    metadata:
+      labels:
+        app: onderzoek-vm
+    spec:
+      # Dit veld hoort bij de VM; KubeVirt zet de claim in de virt-launcher-pod.
+      resourceClaims:
+        - name: gpu-claim
+          resourceClaimTemplateName: vfio-gpu-1
+      # Aanbevolen: stuur VM's naar nodes met het label gpu-modus=vfio en containers naar gpu-modus=container.
+      # Dat voorkomt dat een container-claim en een VM-claim dezelfde GPU krijgen (zie hoofdstuk 7).
+      nodeSelector:
+        gpu-modus: vfio
+      domain:
+        cpu:
+          model: host-passthrough
+          cores: 16
+        memory:
+          guest: 128Gi
+        firmware:
+          bootloader:
+            efi:
+              secureBoot: false
+        devices:
+          autoattachGraphicsDevice: false
+          disks:
+            - name: root
+              disk:
+                bus: virtio
+            - name: cloudinit
+              disk:
+                bus: virtio
+          interfaces:
+            - name: default
+              masquerade: {}
+              ports:
+                - port: 22
+          gpus:
+            - name: gpu0
+              claimName: gpu-claim
+              requestName: gpu0
+      networks:
+        - name: default
+          pod: {}
+      accessCredentials:
+        - sshPublicKey:
+            source:
+              secret:
+                secretName: onderzoeker-ssh-key
+            propagationMethod:
+              noCloud: {}
+      volumes:
+        - name: root
+          dataVolume:
+            name: werkstation-dra-root
+        - name: cloudinit
+          cloudInitNoCloud:
+            userData: |
+              #cloud-config
+              ssh_pwauth: false
