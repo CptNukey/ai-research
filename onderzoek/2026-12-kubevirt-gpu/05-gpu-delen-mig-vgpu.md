@@ -14,6 +14,8 @@ Drie voorwaarden bepalen of het bij jullie kan:
 2. De kernel van de node. Die bepaalt of de GPU Operator het werk doet of jijzelf.
 3. De hele node gaat in VM-modus. GPU-containers kunnen daar niet naast draaien.
 
+Verschillende formaten op één GPU, MIG-backed met time-sliced mengen en een VM-aanbod naast inference: zie [hoofdstuk 6](06-vgpu-met-mig-combineren.md).
+
 ## De mogelijkheden
 
 | Manier | Meerdere VM's per GPU | Scheiding tussen gebruikers | Licentie | Oordeel |
@@ -24,7 +26,7 @@ Drie voorwaarden bepalen of het bij jullie kan:
 | Passthrough | nee | volledig | geen | Niet wat je wilt |
 | Een MIG-slice via passthrough doorgeven | n.v.t. | n.v.t. | n.v.t. | Bestaat niet: een slice is geen los PCI-device (**A**) |
 
-Meerdere VM's op **dezelfde** MIG-slice (time-sliced, MIG-backed) noemt NVIDIA alleen voor RTX PRO-kaarten, niet voor H200. **G** [B28]
+Meerdere VM's op **dezelfde** MIG-slice (time-sliced, MIG-backed) noemt NVIDIA alleen voor RTX PRO-kaarten, niet voor H200. **G** [B28, B50]
 
 ## Formaten
 
@@ -39,11 +41,11 @@ Voor H200 NVL (PCIe). Een HGX H200 heeft dezelfde indeling met de naam `H200X-..
 | H200-4-71C | 71 GB | 4g.71gb | 1 | 4 |
 | H200-7-141C | 141 GB | 7g.141gb | 1 | 4 |
 
-Time-sliced types lopen van H200-4C (32 per GPU) via H200-17C (8) en H200-35C (4) tot H200-141C (1). **G** [B27] Eén licentie dekt volgens NVIDIA tot 16 vGPU's op een GPU. **G** [B32]
+Time-sliced types lopen van H200-4C (32 per GPU) via H200-17C (8) en H200-35C (4) tot H200-141C (1). **G** [B27] Hoeveel licenties je nodig hebt is onduidelijk: NVIDIA's licentiepagina zegt zowel "één licentie per vGPU" als "één licentie dekt tot 16 vGPU's op een GPU". **Tegenspraak** [B32] Zie [hoofdstuk 6](06-vgpu-met-mig-combineren.md#licentie-de-telling-is-onduidelijk).
 
 Reken ook CPU en geheugen na. 28 VM's met elk 64 GiB is al 1,75 TiB, zonder de rest van het platform. **A**
 
-Bij MIG-backed vGPU is er geen GPU-to-GPU-verkeer (P2P/NVLink). **G** [B30] Windows-VM's kunnen op H200 geen MIG-backed type gebruiken. **G** [B29]
+Bij MIG-backed vGPU is er volgens een oudere NVIDIA-pagina (release 7) geen GPU-to-GPU-verkeer (P2P/NVLink). **G** [B30] De pagina's van release 9 bevestigen dat niet. Windows-VM's kunnen op H200 geen MIG-backed type gebruiken. **G** [B29]
 
 ## Wat je altijd nodig hebt
 

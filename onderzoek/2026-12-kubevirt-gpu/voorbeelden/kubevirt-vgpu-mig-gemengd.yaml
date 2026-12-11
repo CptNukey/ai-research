@@ -1,0 +1,31 @@
+# Route A met gemengde MIG-backed formaten: per formaat een eigen resource.
+# Schema-validatie gedaan; NIET getest op een cluster met KubeVirt of GPU's.
+# Hoort bij vgpu-device-manager-gemengd.yaml (indeling "een-groot-een-middel-een-klein").
+# Toepassen als merge patch; die vervangt de hele lijst mediatedDevices:
+#   kubectl patch kubevirt kubevirt -n kubevirt --type merge --patch-file kubevirt-vgpu-mig-gemengd.yaml
+#
+# Controleer de exacte namen op de host. Een spatie in de typenaam wordt in de resourcenaam een
+# onderstrepingsteken (afgeleid uit de code van NVIDIA's device plugin v1.6.1):
+#   cat /sys/class/mdev_bus/*/mdev_supported_types/*/name
+# Een VM kiest het formaat met spec.template.spec.domain.devices.gpus[].deviceName, bv.
+#   deviceName: nvidia.com/NVIDIA_H200-2-35C
+apiVersion: kubevirt.io/v1
+kind: KubeVirt
+metadata:
+  name: kubevirt
+  namespace: kubevirt
+spec:
+  configuration:
+    mediatedDevicesConfiguration:
+      enabled: false   # NVIDIA maakt de vGPU's aan, niet KubeVirt
+    permittedHostDevices:
+      mediatedDevices:
+        - mdevNameSelector: "NVIDIA H200-4-71C"
+          resourceName: nvidia.com/NVIDIA_H200-4-71C
+          externalResourceProvider: true
+        - mdevNameSelector: "NVIDIA H200-2-35C"
+          resourceName: nvidia.com/NVIDIA_H200-2-35C
+          externalResourceProvider: true
+        - mdevNameSelector: "NVIDIA H200-1-18C"
+          resourceName: nvidia.com/NVIDIA_H200-1-18C
+          externalResourceProvider: true

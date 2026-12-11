@@ -1,0 +1,42 @@
+# NIET GETEST op een cluster of GPU. Gecontroleerd: Kubernetes-schema, plus een eigen controle
+# van de regels uit de broncode van de vGPU Device Manager v0.5.2 (zie hoofdstuk 6).
+# Voor H200 NVL. Een HGX H200 gebruikt dezelfde formaten met een X in de naam, bv. H200X-4-71C.
+# Controleer de typenamen op de host met: nvidia-smi vgpu -s
+#
+# Let op: een eigen ConfigMap vervangt de standaardlijst van de GPU Operator. Staat een type hier
+# niet in, dan kun je het niet meer als label kiezen.
+#
+# 1. Toepassen:
+#      kubectl apply -f vgpu-device-manager-gemengd.yaml
+# 2. Koppelen aan de operator (merge patch op de ClusterPolicy):
+#      kubectl patch clusterpolicy/cluster-policy --type merge \
+#        -p '{"spec":{"vgpuDeviceManager":{"config":{"name":"custom-vgpu-config","default":"zeven-kleine"}}}}'
+# 3. Per node een indeling kiezen. WAARSCHUWING: bestaande vGPU's op die node worden verwijderd,
+#    stop eerst alle VM's. Terugdraaien: het label op de vorige indeling zetten.
+#      kubectl label node <node-naam> nvidia.com/vgpu.config=een-groot-een-middel-een-klein --overwrite
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: custom-vgpu-config
+  namespace: gpu-operator
+data:
+  config.yaml: |
+    version: v1
+    vgpu-configs:
+      zeven-kleine:                         # 7 VM's van 18 GB per GPU
+        - devices: all
+          vgpu-devices:
+            H200-1-18C: 7
+      een-groot-een-middel-een-klein:       # 4g + 2g + 1g = 7 rekeneenheden per GPU
+        - devices: all
+          vgpu-devices:
+            H200-4-71C: 1
+            H200-2-35C: 1
+            H200-1-18C: 1
+      per-gpu-verschillend:                 # node met 4 GPU's: 0 en 1 klein, 2 en 3 groot
+        - devices: [0, 1]
+          vgpu-devices:
+            H200-1-18C: 7
+        - devices: [2, 3]
+          vgpu-devices:
+            H200-3-71C: 2
