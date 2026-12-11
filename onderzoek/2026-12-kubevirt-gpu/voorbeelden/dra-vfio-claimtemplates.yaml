@@ -1,0 +1,107 @@
+# DRA: ResourceClaimTemplates voor VM's met een hele GPU (VFIO-passthrough), NVIDIA DRA driver v0.5.1.
+# Schema-validatie gedaan (Kubernetes 1.35); NIET getest op een cluster met DRA-driver of GPU's.
+# De opaque-parameters (`VfioDeviceConfig`) worden door het schema niet gecontroleerd; ze komen uit de gids
+# van de driver en uit de KubeVirt-gebruikersdocumentatie.
+#
+# Regels van KubeVirt (v1.10.0, broncode): per named request precies één device, en een VM mag
+# DRA-GPU's niet mengen met GPU's van een device plugin.
+# Een template hoort in dezelfde namespace als de VM.
+
+# 1. Eén willekeurige hele GPU.
+apiVersion: resource.k8s.io/v1
+kind: ResourceClaimTemplate
+metadata:
+  name: vfio-gpu-1
+  namespace: onderzoek-voorbeeld
+spec:
+  spec:
+    devices:
+      config:
+        - requests:
+            - gpu0
+          opaque:
+            driver: gpu.nvidia.com
+            parameters:
+              apiVersion: resource.nvidia.com/v1beta1
+              kind: VfioDeviceConfig
+              iommu:
+                backendPolicy: LegacyOnly   # KubeVirt ondersteunt IOMMUFD nog niet
+                enableAPIDevice: true       # zet /dev/vfio/vfio in de virt-launcher-pod; KubeVirt heeft dat nodig
+      requests:
+        - name: gpu0
+          exactly:
+            deviceClassName: vfio.gpu.nvidia.com
+            allocationMode: ExactCount
+            count: 1
+---
+# 2. Eén GPU, alleen als het model H200 is (CEL op het attribuut productName).
+apiVersion: resource.k8s.io/v1
+kind: ResourceClaimTemplate
+metadata:
+  name: vfio-gpu-h200
+  namespace: onderzoek-voorbeeld
+spec:
+  spec:
+    devices:
+      config:
+        - requests:
+            - gpu0
+          opaque:
+            driver: gpu.nvidia.com
+            parameters:
+              apiVersion: resource.nvidia.com/v1beta1
+              kind: VfioDeviceConfig
+              iommu:
+                backendPolicy: LegacyOnly
+                enableAPIDevice: true
+      requests:
+        - name: gpu0
+          exactly:
+            deviceClassName: vfio.gpu.nvidia.com
+            allocationMode: ExactCount
+            count: 1
+            selectors:
+              - cel:
+                  expression: |
+                    device.attributes['gpu.nvidia.com'].productName.lowerAscii().matches('^.*h200.*$')
+---
+# 3. Twee GPU's voor één VM: twee named requests met elk één device (KubeVirt accepteert niet
+#    één request met count: 2). In de VM verwijst elke gpus-regel naar één request.
+#    Voor GPU's die bij elkaar horen (NVLink-brug of NVSwitch-partitie): zie hoofdstuk 7, "Meerdere GPU's".
+apiVersion: resource.k8s.io/v1
+kind: ResourceClaimTemplate
+metadata:
+  name: vfio-gpu-2
+  namespace: onderzoek-voorbeeld
+spec:
+  spec:
+    devices:
+      config:
+        - requests:
+            - gpu0
+            - gpu1
+          opaque:
+            driver: gpu.nvidia.com
+            parameters:
+              apiVersion: resource.nvidia.com/v1beta1
+              kind: VfioDeviceConfig
+              iommu:
+                backendPolicy: LegacyOnly
+                enableAPIDevice: true
+      requests:
+        - name: gpu0
+          exactly:
+            deviceClassName: vfio.gpu.nvidia.com
+            allocationMode: ExactCount
+            count: 1
+        - name: gpu1
+          exactly:
+            deviceClassName: vfio.gpu.nvidia.com
+            allocationMode: ExactCount
+            count: 1
+      # Alleen op HGX- of NVL-systemen met NVSwitch en Fabric Manager-partitionering
+      # (feature gate FabricManagerPartitioning, Alpha). De node moet het attribuut adverteren;
+      # zonder dat blijft de claim hangen. Haal de regels weg als dat niet geldt.
+      # constraints:
+      #   - requests: [gpu0, gpu1]
+      #     matchAttribute: gpu.nvidia.com/partition2

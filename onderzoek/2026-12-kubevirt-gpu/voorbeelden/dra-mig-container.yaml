@@ -1,0 +1,43 @@
+# DRA: een container (geen VM) met een statische MIG-slice van 18 GB, NVIDIA DRA driver v0.5.1.
+# Schema-validatie gedaan (Kubernetes 1.35); NIET getest op een cluster met DRA-driver of GPU's.
+#
+# De MIG-slices moeten bestaan vóórdat de kubelet plugin van de driver start (statische MIG).
+# Zie hoofdstuk 7, "MIG bij DRA". Een GPU met MIG-slices wordt door de driver (v0.5.1, broncode) niet
+# óók als VFIO-device aangeboden; zo kan één node GPU's voor containers en GPU's voor VM's hebben.
+# Profielnamen zijn die van een H200 (zie hoofdstuk 6); controleer ze met `kubectl get resourceslice -o yaml`.
+apiVersion: resource.k8s.io/v1
+kind: ResourceClaimTemplate
+metadata:
+  name: mig-18gb
+  namespace: onderzoek-voorbeeld
+spec:
+  spec:
+    devices:
+      requests:
+        - name: mig
+          exactly:
+            deviceClassName: mig.nvidia.com
+            selectors:
+              - cel:
+                  expression: "device.attributes['gpu.nvidia.com'].profile == '1g.18gb'"
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: inference-mig
+  namespace: onderzoek-voorbeeld
+spec:
+  restartPolicy: Never
+  # Containers naar de nodes voor containers (zelfde label als in de VM-voorbeelden).
+  nodeSelector:
+    gpu-modus: container
+  containers:
+    - name: werk
+      image: registry.example.internal/pytorch/pytorch:<tag>
+      command: ["bash", "-c", "nvidia-smi -L && sleep 3600"]
+      resources:
+        claims:
+          - name: mig
+  resourceClaims:
+    - name: mig
+      resourceClaimTemplateName: mig-18gb
