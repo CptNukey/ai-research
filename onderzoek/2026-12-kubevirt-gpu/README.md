@@ -1,7 +1,7 @@
 # KubeVirt met NVIDIA H200: dichtgezette GPU-VM's voor onderzoekers
 
 **Status:** afgerond (bureauonderzoek, niet getest op hardware)
-**Laatst bijgewerkt:** 2026-12-08
+**Laatst bijgewerkt:** 2026-12-11
 **Versies:** KubeVirt v1.10.0 · CDI v1.67.0 · NVIDIA GPU Operator v26.7.3 · vGPU Device Manager v0.5.2 · NVIDIA AI Enterprise 8.x/9.x (documentatie) · NVIDIA DRA driver v0.5.1 · Kubernetes 1.35–1.37
 
 ## Vraag
@@ -10,9 +10,13 @@ Kan KubeVirt H200-GPU's aan VM's geven, zodat onderzoekers een dichtgezette GPU-
 
 Vervolgvraag (8-12-2026): kan een VM ook een MIG-slice of een ander deel van een GPU krijgen? Een hele GPU per VM is niet gewenst.
 
+Vervolgvraag (11-12-2026): kan vGPU ook met MIG gecombineerd worden, en kan dat met KubeVirt? Doel: een VM-achtig aanbod voor gebruikers.
+
 ## Antwoord en advies
 
 **Ja. Een VM hoeft geen hele GPU te krijgen: met NVIDIA vGPU kan elke VM een MIG-slice krijgen, tot 7 VM's per H200.** Gewone PCI passthrough kan alleen hele GPU's geven. Uitwerking: [05-gpu-delen-mig-vgpu.md](05-gpu-delen-mig-vgpu.md).
+
+**Vervolg (11-12-2026): vGPU en MIG combineren kan en werkt met KubeVirt (MIG-backed vGPU). Je kunt verschillende formaten naast elkaar op één H200 zetten. MIG-backed en time-sliced op dezelfde GPU kan niet.** Uitwerking: [06-vgpu-met-mig-combineren.md](06-vgpu-met-mig-combineren.md).
 
 Of het past, hangt af van drie dingen:
 
@@ -109,6 +113,10 @@ Markering: **G** = gedocumenteerd, **A** = afgeleid (eigen conclusie). `[Bn]` ve
 | 13 | KubeVirt v1.10.0 kan SR-IOV vGPU's (Ubuntu 24.04+) gebruiken, maar maakt ze niet aan | G | B2, B6 |
 | 14 | NVIDIA's vGPU Device Manager en KubeVirt device plugin werken niet met die SR-IOV vGPU's | A | B41, B42 |
 | 15 | MIG-modus en slices overleven op H200 geen herstart | G | B38 |
+| 16 | NVIDIA noemt gelijke én gemengde MIG-backed indelingen op één GPU ondersteund; niet elke combinatie is geldig | G | B29 |
+| 17 | MIG-backed en time-sliced kunnen niet op dezelfde GPU: voor time-sliced moet MIG uit, en de vGPU Device Manager weigert de mix. NVIDIA schrijft het nergens uitdrukkelijk | G | B48, B49, B41 |
+| 18 | Bij route A krijgt elk vGPU-type een eigen resource, dus een VM kan zijn formaat kiezen | A | B42, B2 |
+| 19 | NVIDIA's licentiepagina spreekt zichzelf tegen over de telling (per vGPU of 16 per GPU) | G | B32 |
 
 ## Hoofdstukken
 
@@ -119,6 +127,7 @@ Markering: **G** = gedocumenteerd, **A** = afgeleid (eigen conclusie). `[Bn]` ve
 | [03-hardening.md](03-hardening.md) | Rechten, netwerk, VM-instellingen, GPU-risico's, CVE's |
 | [04-migratie-jupyterhub.md](04-migratie-jupyterhub.md) | Wat je verliest en wint, alternatieven, proefplan |
 | [05-gpu-delen-mig-vgpu.md](05-gpu-delen-mig-vgpu.md) | MIG-slices per VM: formaten, licentie, twee routes, stappen |
+| [06-vgpu-met-mig-combineren.md](06-vgpu-met-mig-combineren.md) | MIG-backed vGPU: gemengde formaten, configuratie, beperkingen, VM-aanbod naast inference |
 
 ## Voorbeelden
 
@@ -130,6 +139,8 @@ Markering: **G** = gedocumenteerd, **A** = afgeleid (eigen conclusie). `[Bn]` ve
 | [networkpolicy.yaml](voorbeelden/networkpolicy.yaml) | Tegen het Kubernetes 1.35-schema |
 | [kubevirt-vgpu-mdev.yaml](voorbeelden/kubevirt-vgpu-mdev.yaml) | Tegen het CRD-schema van v1.10.0 (vGPU route A) |
 | [kubevirt-vgpu-sriov.yaml](voorbeelden/kubevirt-vgpu-sriov.yaml) | Tegen het CRD-schema van v1.10.0 (vGPU route B) |
+| [vgpu-device-manager-gemengd.yaml](voorbeelden/vgpu-device-manager-gemengd.yaml) | Kubernetes-schema, regels van vGPU Device Manager v0.5.2 nagebootst in Python, `ClusterPolicy`-patch tegen het CRD van v26.7.3 |
+| [kubevirt-vgpu-mig-gemengd.yaml](voorbeelden/kubevirt-vgpu-mig-gemengd.yaml) | Tegen het CRD-schema van v1.10.0 (vGPU route A, meerdere formaten) |
 | [blokkeer-gpu-in-pods.yaml](voorbeelden/blokkeer-gpu-in-pods.yaml) | Schema, plus de CEL-logica in 7 gevallen met `cel-python` |
 | [images.txt](voorbeelden/images.txt) | Images om te spiegelen |
 
@@ -157,13 +168,15 @@ De volledige lijst staat in [02-installatie-airgapped.md](02-installatie-airgapp
 - **Niet gevonden:** een garantie van NVIDIA dat GPU-geheugen wordt gewist wanneer een passthrough-GPU naar een andere VM gaat.
 - **Niet geverifieerd:** of H200 in een KubeVirt-VM zonder extra instellingen start. Bij GPU's met grote BAR's zijn problemen gemeld met andere hypervisors.
 - **Niet geverifieerd:** per CVE in welke upstream-versie van KubeVirt de fix zit, behalve CVE-2026-13318 (in v1.10.0).
+- **Niet gevonden:** NVIDIA's lijst met geldige MIG-combinaties voor H200 (alleen een voorbeeld voor een B200).
+- **Tegenspraak in bronnen:** NVIDIA's licentiepagina over hoeveel licenties een vGPU kost (per vGPU of 16 per GPU), zie [hoofdstuk 6](06-vgpu-met-mig-combineren.md#licentie-de-telling-is-onduidelijk).
 - **Tegenspraak in bronnen:** de KubeVirt-gebruikersdocumentatie beschrijft een ingebouwde beveiliging op host devices die niet in de code van v1.10.0 staat.
 
 ## Volgende stappen
 
 1. Voer de controles uit onder [Eerst controleren](#eerst-controleren).
 2. Beslis welke node de proef krijgt en of inference daar weg kan.
-3. Vraag de licentie-activatie aan en vraag NVIDIA of de leverancier naar support voor jullie combinatie.
+3. Vraag de licentie-activatie aan en vraag NVIDIA of de leverancier naar support voor jullie combinatie, en hoeveel licenties je nodig hebt bij meerdere vGPU's per GPU.
 4. Volg de proef in [05-gpu-delen-mig-vgpu.md](05-gpu-delen-mig-vgpu.md#proef).
 
 Mogelijk vervolgonderzoek: Kata Containers met GPU passthrough, waarbij JupyterHub kan blijven.
@@ -174,3 +187,4 @@ Mogelijk vervolgonderzoek: Kata Containers met GPU passthrough, waarbij JupyterH
 |---|---|
 | 2026-12-08 | Eerste versie: passthrough |
 | 2026-12-08 | Toegevoegd: een GPU delen met vGPU (hoofdstuk 5). Advies gewijzigd van passthrough naar MIG-backed vGPU, omdat een hele GPU per VM niet gewenst is. Gecorrigeerd: eerder stond dat vGPU op Ubuntu 24.04 en nieuwer afvalt; het kan technisch wel, buiten de GPU Operator om. |
+| 2026-12-11 | Toegevoegd: vGPU en MIG combineren, gemengde formaten en een VM-aanbod naast inference (hoofdstuk 6). Gewijzigd in hoofdstuk 5: de licentietelling (NVIDIA's pagina is tegenstrijdig; eerder stond dat één licentie 16 vGPU's per GPU dekt) en de opmerking over P2P (alleen als fragment van een oudere pagina gelezen). Het advies is niet veranderd. |
