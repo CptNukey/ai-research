@@ -1,0 +1,45 @@
+# NIET GETEST op een cluster of GPU. Gecontroleerd: of de sleutels in de Helm-chart van de GPU Operator
+# v26.7.3 bestaan (zie hoofdstuk 9), en of de genoemde configuraties in de twee voorbeeldbestanden staan.
+#
+# Doel: één ClusterPolicy voor twee soorten GPU-nodes.
+#   - Nodes zonder label of met nvidia.com/gpu.workload.config=container: GPU-containers met MIG-slices
+#     (indeling uit mig-config-containernode.yaml, gekozen met het label nvidia.com/mig.config).
+#   - Nodes met nvidia.com/gpu.workload.config=vm-vgpu: VM's met vGPU op MIG-slices
+#     (indeling uit vgpu-device-manager-gemengd.yaml, gekozen met het label nvidia.com/vgpu.config).
+# Een node kan niet allebei zijn (hoofdstuk 9).
+#
+# Eerst de twee ConfigMaps maken in de namespace gpu-operator:
+#   kubectl apply -f mig-config-containernode.yaml -f vgpu-device-manager-gemengd.yaml
+# Daarna de operator bijwerken. WAARSCHUWING: dit kan GPU-pods op bestaande nodes herstarten
+# (mig.strategy mixed verandert resourcenamen, zie 2026-12-gpu-opsplitsen/01-mig.md). Doe het eerst op een testcluster.
+#   helm upgrade <release-naam> <pad-naar>/gpu-operator-v26.7.3.tgz -n gpu-operator --reuse-values \
+#     -f gpu-operator-twee-nodetypes-values.yaml
+# Terugdraaien: helm rollback <release-naam> <vorige-revisie> -n gpu-operator.
+
+sandboxWorkloads:
+  enabled: true              # zonder dit negeert de operator het label gpu.workload.config
+  defaultWorkload: container # nodes zonder label worden containernodes
+  mode: kubevirt
+
+mig:
+  strategy: mixed            # slices heten nvidia.com/mig-<profiel>; nvidia.com/gpu is dan een hele GPU
+
+migManager:
+  enabled: true
+  config:
+    name: mig-containernode  # ConfigMap uit mig-config-containernode.yaml
+    default: all-disabled    # indeling voor nodes zonder label nvidia.com/mig.config
+
+vgpuManager:
+  enabled: true
+  repository: registry.example.internal/nvidia
+  image: vgpu-manager
+  version: "<driver-versie>"
+  imagePullSecrets:
+    - <pull-secret>
+
+vgpuDeviceManager:
+  enabled: true
+  config:
+    name: custom-vgpu-config # ConfigMap uit vgpu-device-manager-gemengd.yaml
+    default: zeven-kleine    # indeling voor vGPU-nodes zonder label nvidia.com/vgpu.config
