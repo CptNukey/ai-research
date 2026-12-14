@@ -190,7 +190,7 @@ Een schemacontrole vindt typefouten in veldnamen. Ze zegt niet dat het op een cl
 | `cdi-operator.yaml`, `cdi-cr.yaml` | v1.67.0 | GitHub-release van `kubevirt/containerized-data-importer` |
 | Ubuntu cloud image, NVIDIA-driver voor de VM, pakketten | zelf te kiezen | Eigen mirror |
 | Alleen vGPU: vGPU Manager en guest driver | passend bij elkaar, bv. uit AI Enterprise Infra 9.1 | NVIDIA-licentieportaal (account nodig) |
-| Alleen vGPU: Delegated License Service | niet opgezocht | NVIDIA-licentieportaal |
+| Alleen vGPU: Delegated License Service | 4.0.0 (zie [hoofdstuk 8](08-kosten-vgpu-op-mig.md)) | NVIDIA-licentieportaal, bij de AI Enterprise-pakketten (account nodig) |
 | Alleen DRA: NVIDIA DRA driver, image | v0.5.1 | `registry.k8s.io/dra-driver-nvidia/dra-driver-nvidia-gpu` (bij de GPU Operator: `nvcr.io/nvidia/dra-driver-nvidia-gpu`) |
 | Alleen DRA: Helm-chart van de driver | 0.5.1 | `oci://registry.k8s.io/dra-driver-nvidia/charts/dra-driver-nvidia-gpu` |
 
