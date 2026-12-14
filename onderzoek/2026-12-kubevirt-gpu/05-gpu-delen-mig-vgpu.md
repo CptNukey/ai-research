@@ -51,7 +51,7 @@ Bij MIG-backed vGPU is er geen GPU-to-GPU-verkeer (P2P over NVLink). NVIDIA's P2
 
 | Onderdeel | Toelichting |
 |---|---|
-| Licentie | H200 NVL: 5 jaar AI Enterprise per GPU inbegrepen, wel zelf activeren. **G** [B34] HGX H200: niet inbegrepen. **G** [B34] |
+| Licentie | H200 NVL: 5 jaar AI Enterprise per GPU inbegrepen, wel zelf activeren. **G** [B34] HGX H200: niet inbegrepen. **G** [B34] Prijzen: [hoofdstuk 8](08-kosten-vgpu-op-mig.md). |
 | Licentieserver | In een air-gapped netwerk een eigen DLS (Delegated License Service). **G** [B33] |
 | vGPU Manager (host) en guest driver (VM) | Uit NVIDIA's licentieportaal, versies bij elkaar passend. Bij raadplegen bestond AI Enterprise Infra 9.1 met Linux guest driver 620.70.10. **G** [B35] |
 | SR-IOV | Aan in de BIOS. **G** [B11] |
