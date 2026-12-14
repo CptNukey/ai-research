@@ -77,6 +77,20 @@ Op H200 overleven MIG-modus en slices geen herstart ([hoofdstuk 5](05-gpu-delen-
 
 **VM's.** De driver biedt een GPU met MIG-slices niet als `vfio`-device aan (`vfioEnabled` geldt alleen voor een GPU zonder slices, in de code van v0.5.1). **A** [B52] Een MIG-slice naar een VM gaat dus niet via DRA. Voor VM's op een deel van een GPU blijft alleen MIG-backed vGPU met de device plugin: [hoofdstuk 6](06-vgpu-met-mig-combineren.md). Dat vraagt een node in VM-modus met de vGPU Manager, en past niet op dezelfde node als de DRA-driver. De driver controleert bij een VFIO-claim bovendien dat er geen SR-IOV-VF's op de GPU staan, dus een GPU die je met SR-IOV in vGPU-VF's hebt gesplitst, kan niet via DRA als passthrough-GPU dienen. **A** [B11, B52]
 
+**Wat er bij een MIG-slice in een VM-claim gebeurt** (vervolgvraag van 14-12-2026). Dat de KubeVirt-pagina alleen "GPU" noemt, is geen verborgen mogelijkheid: de pagina beschrijft alleen passthrough van hele GPU's met VFIO en noemt MIG, vGPU en gedeelde devices niet. **G** [B3] NVIDIA's MIG-gids (driver v0.5.1) beschrijft slices voor containers en zegt niets over VM's. **G** [B72] Wat ervan te verwachten is, volgt uit de code. Niets hiervan is getest.
+
+| Stap | Wat de code doet | Bron |
+|---|---|---|
+| Wat KubeVirt van een claim nodig heeft | Uit de metadata van het device haalt KubeVirt een PCI-adres (dat wordt een hostdev) of een `mdevUUID`. Het controleert niet welk soort device het is; de admitter kijkt alleen of de verwijzingen kloppen. **G** | B6 |
+| Wat een MIG-slice heeft | Een slice is een deel binnen één PCI-functie van de GPU en heeft geen eigen PCI-adres of mdev. **A** | B52 |
+| Wat de driver aanbiedt | Een slice (DeviceClass `mig.nvidia.com`) krijgt de PCI-attributen van de **bovenliggende GPU**. De driver zet geen VFIO klaar voor een slice: `vfioEnabled` geldt alleen voor een GPU zonder slices. **G** | B52 |
+| Wat KubeVirt dan zou proberen | De bovenliggende GPU als PCI-hostdev koppelen. Het doet dat met `managed: no`, dus libvirt haalt de GPU niet zelf van de NVIDIA-driver af. **G** | B6 |
+| Verwachte uitkomst | De VM start niet, omdat de GPU niet aan `vfio-pci` hangt. Een lopende pod raakt zijn GPU niet kwijt. **A** | B6, B52 |
+
+De code van de driver bevat bij de ondersteuning voor passthrough een opmerking dat MIG-ondersteuning nog moet komen ("Support MIGs as part of the PartitionableDevices integration with the PassthroughSupport feature gate"). Die staat in v0.5.1 en in de ontwikkelbranch van 14-12-2026. **G** [B52, B53] Een planning, een issue of de vorm waarin het komt, is niet gevonden. Of het dan om een slice zonder vGPU zou gaan, is niet te zeggen: een VM heeft een PCI-functie of mdev nodig, en die levert alleen vGPU. **A** In de ontwikkelbranch staat nog geen vGPU-, mdev- of SR-IOV-code. **G** [B53]
+
+Wat KubeVirt zelf wel kan: een mdev-device via DRA koppelen als de driver het attribuut `mdevUUID` publiceert. **G** [B6] Een driver die MIG-backed vGPU's zo aanbiedt, is niet gevonden. **Niet gevonden**
+
 **Gemengd op één node (per GPU).** Het volgende volgt uit de code, niet uit documentatie; niet getest:
 
 | GPU | MIG | Aangeboden als | Gebruik |
@@ -183,3 +197,5 @@ Alleen voor een proef op een eigen node of testcluster. Er is niets uitgevoerd.
 - **Niet uitgezocht:** de overige images van de `GPUCluster`-route (driver, container toolkit, validator), of CDI aan staat in jullie RKE2-containerd, en of de zelfstandige chart naast `ClusterPolicy` samengaat met vGPU-nodes.
 - **Niet gevonden:** een expliciete vermelding van H200 in de documentatie van de DRA driver (de voorbeelden gebruiken A100; voor VFIO staan "data center GPU's" als eis). **G** [B52]
 - **Niet gevonden:** NVIDIA-documentatie die zegt dat een GPU met MIG-slices op dezelfde node als een VFIO-GPU werkt; het volgt alleen uit de code van v0.5.1.
+- **Niet getest:** wat KubeVirt precies doet bij een claim op `mig.nvidia.com` (zie de alinea over een MIG-slice in een VM-claim onder [MIG bij DRA](#mig-bij-dra)). De verwachte mislukte start is afgeleid uit de code.
+- **Niet gevonden:** een planning van NVIDIA voor MIG bij VFIO-passthrough, naast de opmerking in de code.
