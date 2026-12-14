@@ -20,6 +20,8 @@ Vervolgvraag (14-12-2026, tweede): wat kost het draaien van vGPU's op MIG-slices
 
 Vervolgvraag (14-12-2026, derde): hoe stel je de NVIDIA GPU Operator zo in dat één kaart vGPU's op MIG-slices draait en drie andere kaarten alleen MIG-slices, zonder vGPU?
 
+Vervolgvraag (14-12-2026, vierde): de DRA-driver van NVIDIA ondersteunt MIG, de KubeVirt-pagina over DRA noemt alleen GPU's. Kan een VM via DRA dan een MIG-slice krijgen?
+
 ## Antwoord en advies
 
 **Ja. Een VM hoeft geen hele GPU te krijgen: met NVIDIA vGPU kan elke VM een MIG-slice krijgen, tot 7 VM's per H200.** Gewone PCI passthrough kan alleen hele GPU's geven. Uitwerking: [05-gpu-delen-mig-vgpu.md](05-gpu-delen-mig-vgpu.md).
@@ -33,6 +35,8 @@ Vervolgvraag (14-12-2026, derde): hoe stel je de NVIDIA GPU Operator zo in dat �
 **Vervolg (14-12-2026, kosten): vGPU op MIG-slices heeft geen eigen prijs. Je betaalt een NVIDIA AI Enterprise-licentie per GPU; bij H200 NVL zit die 5 jaar in de prijs van de kaart, bij HGX H200 is de lijstprijs 4.500 dollar per GPU per jaar of 18.000 dollar voor 5 jaar.** Daarnaast heb je een eigen licentieserver (DLS) nodig. Of één licentie per GPU of per vGPU telt, is nog niet duidelijk. Het advies is niet veranderd. Uitwerking: [08-kosten-vgpu-op-mig.md](08-kosten-vgpu-op-mig.md).
 
 **Vervolg (14-12-2026, GPU Operator): één kaart vGPU en drie kaarten alleen MIG kan niet op één node.** De operator kiest per node of die containers, passthrough-VM's of vGPU-VM's draait, niet per kaart. Het kan wel op twee nodes in één cluster: een vGPU-node met MIG-backed vGPU en een containernode met MIG-slices. Past dat niet (één server met vier kaarten), kies dan één type voor de hele node, of DRA met een hele GPU voor de VM. Uitwerking, opzet en twee voorbeeldbestanden: [09-vgpu-en-mig-naast-elkaar.md](09-vgpu-en-mig-naast-elkaar.md). Alles daarin is niet getest.
+
+**Vervolg (14-12-2026, DRA en MIG-slice): nee, een VM krijgt via DRA geen MIG-slice.** De KubeVirt-pagina beschrijft alleen hele GPU's met VFIO en NVIDIA's MIG-gids alleen slices voor containers. KubeVirt heeft een PCI-adres of mdev nodig en een slice heeft geen van beide; de driver zet ook geen VFIO klaar voor een slice. In de code staat wel een opmerking dat MIG bij passthrough nog moet komen. Uitwerking: [07-dra-met-kubevirt.md](07-dra-met-kubevirt.md#mig-bij-dra). Niet getest.
 
 Of het past, hangt af van drie dingen:
 
@@ -151,6 +155,10 @@ Markering: **G** = gedocumenteerd, **A** = afgeleid (eigen conclusie). `[Bn]` ve
 | 35 | Een `vm-vgpu`-node krijgt geen datacenter-driver, container toolkit, device plugin of MIG Manager; de operator haalt `gpu.deploy.*`-labels weg die niet bij het type horen | G | B51 |
 | 36 | Binnen één type kan de indeling per kaart verschillen: `devices: [..]` in de vGPU Device Manager en in de MIG Manager; een kaart die geen entry matcht, blijft ongemoeid | G | B41, B71 |
 | 37 | Eén kaart met vGPU op MIG-slices naast drie kaarten met alleen MIG-slices voor containers kan alleen op twee nodes | A | B11, B51 |
+| 38 | De KubeVirt-pagina over DRA beschrijft alleen hele GPU's met VFIO; NVIDIA's MIG-gids (driver v0.5.1) beschrijft slices alleen voor containers | G | B3, B72 |
+| 39 | KubeVirt haalt uit een DRA-claim alleen een PCI-adres of `mdevUUID` en controleert het soort device niet; een MIG-slice krijgt van de NVIDIA-driver de PCI-attributen van de bovenliggende GPU en geen VFIO; KubeVirt koppelt met `managed: no` | G | B6, B52 |
+| 40 | Een claim op `mig.nvidia.com` in een VM-aanvraag zal waarschijnlijk niet starten, zonder dat een lopende pod zijn GPU kwijtraakt | A | B6, B52 |
+| 41 | De code van de driver (v0.5.1 en `main` van 14-12-2026) bevat de opmerking dat MIG bij passthrough nog moet komen; een planning is niet gevonden en `main` heeft geen vGPU-, mdev- of SR-IOV-code | G | B52, B53 |
 
 ## Hoofdstukken
 
@@ -242,5 +250,6 @@ Mogelijk vervolgonderzoek: Kata Containers met GPU passthrough, waarbij JupyterH
 | 2026-12-11 | Toegevoegd: vGPU en MIG combineren, gemengde formaten en een VM-aanbod naast inference (hoofdstuk 6). Gewijzigd in hoofdstuk 5: de licentietelling (NVIDIA's pagina is tegenstrijdig; eerder stond dat één licentie 16 vGPU's per GPU dekt) en de opmerking over P2P (alleen als fragment van een oudere pagina gelezen). Het advies is niet veranderd. |
 | 2026-12-14 | Gecontroleerd tegen NVIDIA's documentatie van release 8.4 (MIG-backed vGPU): geen verschil met release 9.1, bron B60 toegevoegd naast B29. Gewijzigd in hoofdstuk 5 en 6: P2P bij MIG-backed was "niet bevestigd" en is nu gedocumenteerd (B61 t/m B64); meerdere MIG-backed vGPU's per VM staan in de hypervisormatrix voor KVM (B63). Het advies is niet veranderd. |
 | 2026-12-14 | Toegevoegd: kosten van vGPU op MIG-slices (hoofdstuk 8): lijstprijzen, telling, licentieserver, vragen voor de reseller. Bevindingen 30 t/m 33. Hoofdstuk 5 en 6 verwijzen ernaar. Het advies is niet veranderd. |
+| 2026-12-14 | Toegevoegd aan hoofdstuk 7: wat er gebeurt als een VM een MIG-slice via DRA vraagt (bevindingen 38 t/m 41, bron B72). De conclusie is niet veranderd. |
 | 2026-12-14 | Toegevoegd: vGPU op MIG-slices naast alleen MIG op andere kaarten (hoofdstuk 9): het kan niet op één node, wel op twee soorten nodes. Bevindingen 34 t/m 37, twee voorbeelden, bronnen B70 en B71. Hoofdstuk 5 en 6 verwijzen ernaar. Het advies is niet veranderd. |
 | 2026-12-11 | Toegevoegd: KubeVirt met DRA (hoofdstuk 7): werking, MIG, wat er anders wordt, opzet, voor- en nadelen, vijf voorbeelden. Hoofdstuk 1 verwijst nu naar hoofdstuk 7. Het advies is niet veranderd: voor VM's met een deel van een GPU blijft MIG-backed vGPU de route; DRA geeft een hele GPU per VM. |
