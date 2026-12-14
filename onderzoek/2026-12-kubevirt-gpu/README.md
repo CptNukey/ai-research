@@ -1,7 +1,7 @@
 # KubeVirt met NVIDIA H200: dichtgezette GPU-VM's voor onderzoekers
 
 **Status:** afgerond (bureauonderzoek, niet getest op hardware)
-**Laatst bijgewerkt:** 2026-12-11
+**Laatst bijgewerkt:** 2026-12-14
 **Versies:** KubeVirt v1.10.0 · CDI v1.67.0 · NVIDIA GPU Operator v26.7.3 · vGPU Device Manager v0.5.2 · NVIDIA AI Enterprise 8.x/9.x (documentatie) · NVIDIA DRA driver v0.5.1 · Kubernetes 1.35–1.37
 
 ## Vraag
@@ -14,6 +14,8 @@ Vervolgvraag (11-12-2026): kan vGPU ook met MIG gecombineerd worden, en kan dat 
 
 Vervolgvraag (11-12-2026, tweede): hoe werkt KubeVirt met Dynamic Resource Allocation (DRA), kan MIG dan nog of moet alles anders, en wat zijn opzet, voorbeelden, voor- en nadelen?
 
+Vervolgvraag (14-12-2026): NVIDIA's documentatie van release 8 beschrijft MIG-backed vGPU; klopt het onderzoek daarmee en is het overal verwerkt?
+
 ## Antwoord en advies
 
 **Ja. Een VM hoeft geen hele GPU te krijgen: met NVIDIA vGPU kan elke VM een MIG-slice krijgen, tot 7 VM's per H200.** Gewone PCI passthrough kan alleen hele GPU's geven. Uitwerking: [05-gpu-delen-mig-vgpu.md](05-gpu-delen-mig-vgpu.md).
@@ -21,6 +23,8 @@ Vervolgvraag (11-12-2026, tweede): hoe werkt KubeVirt met Dynamic Resource Alloc
 **Vervolg (11-12-2026): vGPU en MIG combineren kan en werkt met KubeVirt (MIG-backed vGPU). Je kunt verschillende formaten naast elkaar op één H200 zetten. MIG-backed en time-sliced op dezelfde GPU kan niet.** Uitwerking: [06-vgpu-met-mig-combineren.md](06-vgpu-met-mig-combineren.md).
 
 **Vervolg (11-12-2026, DRA): met DRA krijgt een VM een hele GPU, geen deel van een GPU. MIG blijft bruikbaar voor containers, maar een MIG-slice naar een VM kan met de NVIDIA DRA driver (v0.5.1) niet. Voor VM's met een deel van een GPU blijft MIG-backed vGPU met de device plugin nodig. Overstappen naar DRA is een nieuwe opzet (`GPUCluster` in plaats van `ClusterPolicy`, geen device plugin) en de NVIDIA-kant is Alpha.** Uitwerking: [07-dra-met-kubevirt.md](07-dra-met-kubevirt.md).
+
+**Vervolg (14-12-2026, release 8.4): vGPU op MIG-slices (MIG-backed vGPU) staat zo in NVIDIA's documentatie van release 8.4 en 9.1 en blijft de route voor een VM met een deel van een GPU. Het advies is niet veranderd.** De beperking uit het DRA-vervolg (geen MIG-slice naar een VM) geldt alleen voor de NVIDIA DRA driver, niet voor MIG-backed vGPU met de device plugin. Nieuw gevonden: MIG-backed vGPU's doen geen P2P over NVLink; dat kan alleen met een time-sliced vGPU van een hele GPU. Zie [hoofdstuk 5](05-gpu-delen-mig-vgpu.md) en [hoofdstuk 6](06-vgpu-met-mig-combineren.md#wat-blijft-beperkt).
 
 Of het past, hangt af van drie dingen:
 
@@ -117,7 +121,7 @@ Markering: **G** = gedocumenteerd, **A** = afgeleid (eigen conclusie). `[Bn]` ve
 | 13 | KubeVirt v1.10.0 kan SR-IOV vGPU's (Ubuntu 24.04+) gebruiken, maar maakt ze niet aan | G | B2, B6 |
 | 14 | NVIDIA's vGPU Device Manager en KubeVirt device plugin werken niet met die SR-IOV vGPU's | A | B41, B42 |
 | 15 | MIG-modus en slices overleven op H200 geen herstart | G | B38 |
-| 16 | NVIDIA noemt gelijke én gemengde MIG-backed indelingen op één GPU ondersteund; niet elke combinatie is geldig | G | B29 |
+| 16 | NVIDIA noemt gelijke én gemengde MIG-backed indelingen op één GPU ondersteund; niet elke combinatie is geldig (release 8.4 en 9.1) | G | B29, B60 |
 | 17 | MIG-backed en time-sliced kunnen niet op dezelfde GPU: voor time-sliced moet MIG uit, en de vGPU Device Manager weigert de mix. NVIDIA schrijft het nergens uitdrukkelijk | G | B48, B49, B41 |
 | 18 | Bij route A krijgt elk vGPU-type een eigen resource, dus een VM kan zijn formaat kiezen | A | B42, B2 |
 | 19 | NVIDIA's licentiepagina spreekt zichzelf tegen over de telling (per vGPU of 16 per GPU) | G | B32 |
@@ -129,6 +133,8 @@ Markering: **G** = gedocumenteerd, **A** = afgeleid (eigen conclusie). `[Bn]` ve
 | 25 | De GPU Operator bedient DRA via `GPUCluster`; `ClusterPolicy` en `GPUCluster` kunnen niet naast elkaar en NVIDIA beschrijft alleen een nieuwe installatie | G | B51, B55 |
 | 26 | De vGPU-route (sandbox device plugin, vGPU Device Manager) hoort bij `ClusterPolicy` en past dus niet bij `GPUCluster` | A | B51, B55 |
 | 27 | Metadata voor KubeVirt (KEP-5304) is werk van de driver, zonder Kubernetes-featuregate; NVIDIA's schakelaars `PassthroughSupport` en `DeviceMetadata` zijn Alpha | G | B56, B52 |
+| 28 | MIG-backed vGPU's doen geen P2P over NVLink (ook niet bij NVSwitch); alleen time-sliced vGPU's met de hele framebuffer, op H200 H200-141C of H200X-141C (release 8.2 en 9.1) | G | B61, B62, B64 |
+| 29 | NVIDIA's pagina's over MIG-backed vGPU voor release 8.4 en 9.1 komen overeen; de 8.4-pagina noemt H200 alleen bij de Windows-beperking en geeft geen H200-combinaties | G | B60, B29 |
 
 ## Hoofdstukken
 
@@ -212,4 +218,5 @@ Mogelijk vervolgonderzoek: Kata Containers met GPU passthrough, waarbij JupyterH
 | 2026-12-08 | Eerste versie: passthrough |
 | 2026-12-08 | Toegevoegd: een GPU delen met vGPU (hoofdstuk 5). Advies gewijzigd van passthrough naar MIG-backed vGPU, omdat een hele GPU per VM niet gewenst is. Gecorrigeerd: eerder stond dat vGPU op Ubuntu 24.04 en nieuwer afvalt; het kan technisch wel, buiten de GPU Operator om. |
 | 2026-12-11 | Toegevoegd: vGPU en MIG combineren, gemengde formaten en een VM-aanbod naast inference (hoofdstuk 6). Gewijzigd in hoofdstuk 5: de licentietelling (NVIDIA's pagina is tegenstrijdig; eerder stond dat één licentie 16 vGPU's per GPU dekt) en de opmerking over P2P (alleen als fragment van een oudere pagina gelezen). Het advies is niet veranderd. |
+| 2026-12-14 | Gecontroleerd tegen NVIDIA's documentatie van release 8.4 (MIG-backed vGPU): geen verschil met release 9.1, bron B60 toegevoegd naast B29. Gewijzigd in hoofdstuk 5 en 6: P2P bij MIG-backed was "niet bevestigd" en is nu gedocumenteerd (B61 t/m B64); meerdere MIG-backed vGPU's per VM staan in de hypervisormatrix voor KVM (B63). Het advies is niet veranderd. |
 | 2026-12-11 | Toegevoegd: KubeVirt met DRA (hoofdstuk 7): werking, MIG, wat er anders wordt, opzet, voor- en nadelen, vijf voorbeelden. Hoofdstuk 1 verwijst nu naar hoofdstuk 7. Het advies is niet veranderd: voor VM's met een deel van een GPU blijft MIG-backed vGPU de route; DRA geeft een hele GPU per VM. |
