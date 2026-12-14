@@ -102,7 +102,7 @@ Laat de DaemonSet `virt-handler` herstarten als de vGPU's pas na KubeVirt zijn a
 
 ## Licentie: de telling is onduidelijk
 
-Hoofdstuk 5 zegt dat één licentie tot 16 vGPU's op een GPU dekt. NVIDIA's licentiepagina zegt dat ook, maar zegt in dezelfde tekst dat er één licentie per vGPU hoort bij elke VM. De pagina legt niet uit hoe die twee samengaan. **Tegenspraak** [B32] Bij 7 VM's per H200 kan het verschil gaan om 1 of 7 licenties per GPU. Vraag het NVIDIA of de reseller voordat je aantallen bestelt. Hoe de licentie bij een H200 NVL (inbegrepen per GPU, **G** [B34]) telt bij MIG-backed vGPU's is niet gevonden.
+Hoofdstuk 5 zegt dat één licentie tot 16 vGPU's op een GPU dekt. NVIDIA's licentiepagina zegt dat ook, maar zegt in dezelfde tekst dat er één licentie per vGPU hoort bij elke VM. De pagina legt niet uit hoe die twee samengaan. **Tegenspraak** [B32] Bij 7 VM's per H200 kan het verschil gaan om 1 of 7 licenties per GPU. Vraag het NVIDIA of de reseller voordat je aantallen bestelt. Hoe de licentie bij een H200 NVL (inbegrepen per GPU, **G** [B34]) telt bij MIG-backed vGPU's is niet gevonden. NVIDIA's licentiegids koopt per fysieke GPU en noemt vGPU niet; zie [hoofdstuk 8](08-kosten-vgpu-op-mig.md#wat-nvidia-per-gpu-per-vgpu-en-per-server-telt) voor de lezing en een controle in de licentieserver. **G** [B67]
 
 ## Een VM-aanbod naast inference
 
