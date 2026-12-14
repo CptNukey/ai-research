@@ -65,6 +65,7 @@ Wat daar staat, in het kort:
 - Een MIG-backed vGPU doet geen P2P over NVLink; dat kan alleen met een time-sliced vGPU van een hele GPU. **G**
 - MIG-backed en time-sliced vGPU's kunnen niet op dezelfde GPU. **A**
 - Met DRA krijgt een VM geen MIG-slice; dat staat in [hoofdstuk 7](../2026-12-kubevirt-gpu/07-dra-met-kubevirt.md). **A**
+- Eén kaart met vGPU op MIG-slices en andere kaarten met alleen MIG voor containers kan niet op één node, wel op twee soorten nodes; zie [hoofdstuk 9](../2026-12-kubevirt-gpu/09-vgpu-en-mig-naast-elkaar.md). **A**
 
 ## 4. HAMi en KAI Scheduler
 

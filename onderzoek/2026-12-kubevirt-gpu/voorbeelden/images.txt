@@ -37,6 +37,15 @@ nvcr.io/nvidia/dra-driver-nvidia-gpu:v0.5.1
 # Helm-chart (geen image; als OCI-artefact spiegelen): oci://registry.k8s.io/dra-driver-nvidia/charts/dra-driver-nvidia-gpu, versie 0.5.1
 # Niet uitgezocht: welke andere images de GPUCluster-route nodig heeft (driver, container toolkit, DCGM, validator)
 
+# Alleen voor de containernode met MIG (hoofdstuk 9): standaardwaarden van de chart v26.7.3, naast de images hierboven
+# De driver krijgt van de operator een OS-achtervoegsel achter de tag, bv. 595.91.07-ubuntu22.04 (afgeleid uit de code; controleer in de DaemonSet)
+# Vul zelf de OS-tag in en haal de regel uit commentaar: nvcr.io/nvidia/driver:595.91.07-<os-tag>
+nvcr.io/nvidia/k8s/container-toolkit:v1.20.2
+nvcr.io/nvidia/k8s-device-plugin:v0.20.2
+nvcr.io/nvidia/cloud-native/k8s-mig-manager:v0.15.2
+nvcr.io/nvidia/k8s/dcgm-exporter:4.7.0-4.9.0-distroless
+# Alleen als DCGM aan staat (in de chart standaard uit): nvcr.io/nvidia/cloud-native/dcgm:4.7.0-ubuntu24.04
+
 # Alleen voor vGPU route A (kernel < 6.0), naast de images hierboven
 nvcr.io/nvidia/cloud-native/vgpu-device-manager:v0.5.2
 # Zelf te bouwen en te pushen (niet publiek beschikbaar):

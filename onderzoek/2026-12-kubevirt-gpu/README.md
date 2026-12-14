@@ -2,7 +2,7 @@
 
 **Status:** afgerond (bureauonderzoek, niet getest op hardware)
 **Laatst bijgewerkt:** 2026-12-14
-**Versies:** KubeVirt v1.10.0 · CDI v1.67.0 · NVIDIA GPU Operator v26.7.3 · vGPU Device Manager v0.5.2 · NVIDIA AI Enterprise 8.x/9.x (documentatie) · NVIDIA DRA driver v0.5.1 · Kubernetes 1.35–1.37
+**Versies:** KubeVirt v1.10.0 · CDI v1.67.0 · NVIDIA GPU Operator v26.7.3 · vGPU Device Manager v0.5.2 · NVIDIA AI Enterprise 8.x/9.x (documentatie) · NVIDIA DRA driver v0.5.1 · MIG Manager (mig-parted) v0.15.2 · Kubernetes 1.35–1.37
 
 ## Vraag
 
@@ -18,6 +18,8 @@ Vervolgvraag (14-12-2026): NVIDIA's documentatie van release 8 beschrijft MIG-ba
 
 Vervolgvraag (14-12-2026, tweede): wat kost het draaien van vGPU's op MIG-slices?
 
+Vervolgvraag (14-12-2026, derde): hoe stel je de NVIDIA GPU Operator zo in dat één kaart vGPU's op MIG-slices draait en drie andere kaarten alleen MIG-slices, zonder vGPU?
+
 ## Antwoord en advies
 
 **Ja. Een VM hoeft geen hele GPU te krijgen: met NVIDIA vGPU kan elke VM een MIG-slice krijgen, tot 7 VM's per H200.** Gewone PCI passthrough kan alleen hele GPU's geven. Uitwerking: [05-gpu-delen-mig-vgpu.md](05-gpu-delen-mig-vgpu.md).
@@ -29,6 +31,8 @@ Vervolgvraag (14-12-2026, tweede): wat kost het draaien van vGPU's op MIG-slices
 **Vervolg (14-12-2026, release 8.4): vGPU op MIG-slices (MIG-backed vGPU) staat zo in NVIDIA's documentatie van release 8.4 en 9.1 en blijft de route voor een VM met een deel van een GPU. Het advies is niet veranderd.** De beperking uit het DRA-vervolg (geen MIG-slice naar een VM) geldt alleen voor de NVIDIA DRA driver, niet voor MIG-backed vGPU met de device plugin. Nieuw gevonden: MIG-backed vGPU's doen geen P2P over NVLink; dat kan alleen met een time-sliced vGPU van een hele GPU. Zie [hoofdstuk 5](05-gpu-delen-mig-vgpu.md) en [hoofdstuk 6](06-vgpu-met-mig-combineren.md#wat-blijft-beperkt).
 
 **Vervolg (14-12-2026, kosten): vGPU op MIG-slices heeft geen eigen prijs. Je betaalt een NVIDIA AI Enterprise-licentie per GPU; bij H200 NVL zit die 5 jaar in de prijs van de kaart, bij HGX H200 is de lijstprijs 4.500 dollar per GPU per jaar of 18.000 dollar voor 5 jaar.** Daarnaast heb je een eigen licentieserver (DLS) nodig. Of één licentie per GPU of per vGPU telt, is nog niet duidelijk. Het advies is niet veranderd. Uitwerking: [08-kosten-vgpu-op-mig.md](08-kosten-vgpu-op-mig.md).
+
+**Vervolg (14-12-2026, GPU Operator): één kaart vGPU en drie kaarten alleen MIG kan niet op één node.** De operator kiest per node of die containers, passthrough-VM's of vGPU-VM's draait, niet per kaart. Het kan wel op twee nodes in één cluster: een vGPU-node met MIG-backed vGPU en een containernode met MIG-slices. Past dat niet (één server met vier kaarten), kies dan één type voor de hele node, of DRA met een hele GPU voor de VM. Uitwerking, opzet en twee voorbeeldbestanden: [09-vgpu-en-mig-naast-elkaar.md](09-vgpu-en-mig-naast-elkaar.md). Alles daarin is niet getest.
 
 Of het past, hangt af van drie dingen:
 
@@ -143,6 +147,10 @@ Markering: **G** = gedocumenteerd, **A** = afgeleid (eigen conclusie). `[Bn]` ve
 | 31 | vGPU for Compute, ook MIG-backed, valt onder AI Enterprise; de pagina's noemen geen toeslag of korting voor MIG-backed | G | B50, B66 |
 | 32 | NVIDIA koopt per GPU en handhaaft per vGPU; hoeveel vGPU's één GPU-licentie dekt (16?) is niet uitdrukkelijk beantwoord | G, A | B67, B32 |
 | 33 | De licentieserver (DLS) komt bij de AI Enterprise-pakketten, werkt offline met handmatig geüploade licenties en vraagt minimaal 4 vCPU's, 8 GB RAM en 15 GB schijf (DLS 4.0.0) | G | B68, B69 |
+| 34 | Het workloadtype (`container`, `vm-passthrough`, `vm-vgpu`) geldt per node, via het label `nvidia.com/gpu.workload.config`; zonder label of zonder `sandboxWorkloads.enabled` is een node `container` (v26.7.3) | G | B11, B51 |
+| 35 | Een `vm-vgpu`-node krijgt geen datacenter-driver, container toolkit, device plugin of MIG Manager; de operator haalt `gpu.deploy.*`-labels weg die niet bij het type horen | G | B51 |
+| 36 | Binnen één type kan de indeling per kaart verschillen: `devices: [..]` in de vGPU Device Manager en in de MIG Manager; een kaart die geen entry matcht, blijft ongemoeid | G | B41, B71 |
+| 37 | Eén kaart met vGPU op MIG-slices naast drie kaarten met alleen MIG-slices voor containers kan alleen op twee nodes | A | B11, B51 |
 
 ## Hoofdstukken
 
@@ -156,6 +164,7 @@ Markering: **G** = gedocumenteerd, **A** = afgeleid (eigen conclusie). `[Bn]` ve
 | [06-vgpu-met-mig-combineren.md](06-vgpu-met-mig-combineren.md) | MIG-backed vGPU: gemengde formaten, configuratie, beperkingen, VM-aanbod naast inference |
 | [07-dra-met-kubevirt.md](07-dra-met-kubevirt.md) | DRA met KubeVirt: werking, wat er met MIG kan, wat er anders wordt, opzet, voor- en nadelen |
 | [08-kosten-vgpu-op-mig.md](08-kosten-vgpu-op-mig.md) | Kosten van vGPU op MIG-slices: lijstprijzen, telling per GPU en per vGPU, licentieserver, vragen voor de reseller |
+| [09-vgpu-en-mig-naast-elkaar.md](09-vgpu-en-mig-naast-elkaar.md) | Eén kaart vGPU op MIG-slices en drie kaarten alleen MIG: waarom het per node is, opzet met twee soorten nodes, opties op één server |
 
 ## Voorbeelden
 
@@ -175,6 +184,8 @@ Markering: **G** = gedocumenteerd, **A** = afgeleid (eigen conclusie). `[Bn]` ve
 | [dra-driver-helm-values.yaml](voorbeelden/dra-driver-helm-values.yaml) | Sleutels bestaan in `values.yaml` van chart 0.5.1, feature gates bestaan in de code van v0.5.1 en de verboden combinaties zijn vermeden |
 | [gpucluster-passthrough-patch.yaml](voorbeelden/gpucluster-passthrough-patch.yaml) | Strikt tegen het `GPUCluster`-CRD van v26.7.3 |
 | [blokkeer-gpu-in-pods.yaml](voorbeelden/blokkeer-gpu-in-pods.yaml) | Schema, plus de CEL-logica in 7 gevallen met `cel-python` |
+| [gpu-operator-twee-nodetypes-values.yaml](voorbeelden/gpu-operator-twee-nodetypes-values.yaml) | Sleutels bestaan in `values.yaml` van de chart v26.7.3, verwijzingen naar de twee ConfigMaps nagegaan, typefout in een sleutel wordt afgewezen |
+| [mig-config-containernode.yaml](voorbeelden/mig-config-containernode.yaml) | Kubernetes 1.35-schema, velden van mig-parted v0.15.2, MIG-profielen van H200 binnen 7 rekeneenheden en 8 geheugeneenheden, negatieve controles |
 | [images.txt](voorbeelden/images.txt) | Images om te spiegelen |
 
 Een schemacontrole vindt typefouten in veldnamen. Ze zegt niet dat het op een cluster werkt. `cel-python` is bovendien niet de CEL-implementatie van Kubernetes zelf.
@@ -209,6 +220,7 @@ De volledige lijst staat in [02-installatie-airgapped.md](02-installatie-airgapp
 - **Tegenspraak in bronnen:** de KubeVirt-gebruikersdocumentatie beschrijft een ingebouwde beveiliging op host devices die niet in de code van v1.10.0 staat.
 - **Tegenspraak in bronnen:** het pad en het stadium van de DRA-metadata-bestanden verschillen tussen de KEP en de Kubernetes-documentatie; de code van KubeVirt v1.10.0 volgt de documentatie. Zie [hoofdstuk 7](07-dra-met-kubevirt.md#open-punten).
 - **Niet getest, en deels alleen uit code afgeleid:** een GPU met MIG-slices voor containers naast een GPU zonder MIG voor VM's op dezelfde node (DRA).
+- **Niet gevonden:** of `sandboxWorkloads` achteraf aanzetten op een bestaand cluster wordt ondersteund (de huidige pagina zwijgt, een oude versie zei nee), en of NVIDIA containers op een host met vGPU Manager ondersteunt. Zie [hoofdstuk 9](09-vgpu-en-mig-naast-elkaar.md#open-punten).
 - **Niet geverifieerd:** welke Kubernetes-versie de metadata-bestanden nodig heeft met driver v0.5.1.
 - **Niet uitgezocht:** de overige images van de `GPUCluster`-route en of de zelfstandige DRA-chart naast `ClusterPolicy` samengaat met vGPU-nodes.
 
@@ -230,4 +242,5 @@ Mogelijk vervolgonderzoek: Kata Containers met GPU passthrough, waarbij JupyterH
 | 2026-12-11 | Toegevoegd: vGPU en MIG combineren, gemengde formaten en een VM-aanbod naast inference (hoofdstuk 6). Gewijzigd in hoofdstuk 5: de licentietelling (NVIDIA's pagina is tegenstrijdig; eerder stond dat één licentie 16 vGPU's per GPU dekt) en de opmerking over P2P (alleen als fragment van een oudere pagina gelezen). Het advies is niet veranderd. |
 | 2026-12-14 | Gecontroleerd tegen NVIDIA's documentatie van release 8.4 (MIG-backed vGPU): geen verschil met release 9.1, bron B60 toegevoegd naast B29. Gewijzigd in hoofdstuk 5 en 6: P2P bij MIG-backed was "niet bevestigd" en is nu gedocumenteerd (B61 t/m B64); meerdere MIG-backed vGPU's per VM staan in de hypervisormatrix voor KVM (B63). Het advies is niet veranderd. |
 | 2026-12-14 | Toegevoegd: kosten van vGPU op MIG-slices (hoofdstuk 8): lijstprijzen, telling, licentieserver, vragen voor de reseller. Bevindingen 30 t/m 33. Hoofdstuk 5 en 6 verwijzen ernaar. Het advies is niet veranderd. |
+| 2026-12-14 | Toegevoegd: vGPU op MIG-slices naast alleen MIG op andere kaarten (hoofdstuk 9): het kan niet op één node, wel op twee soorten nodes. Bevindingen 34 t/m 37, twee voorbeelden, bronnen B70 en B71. Hoofdstuk 5 en 6 verwijzen ernaar. Het advies is niet veranderd. |
 | 2026-12-11 | Toegevoegd: KubeVirt met DRA (hoofdstuk 7): werking, MIG, wat er anders wordt, opzet, voor- en nadelen, vijf voorbeelden. Hoofdstuk 1 verwijst nu naar hoofdstuk 7. Het advies is niet veranderd: voor VM's met een deel van een GPU blijft MIG-backed vGPU de route; DRA geeft een hele GPU per VM. |

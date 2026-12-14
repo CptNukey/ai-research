@@ -115,6 +115,8 @@ De node is óf voor containers óf voor VM's. **G** [B11] Heb je maar één GPU-
 | Geen VM's, wel een deel van een GPU | Containers met MIG-slices; zie [onderzoekswerkplek](../2026-12-onderzoekswerkplek/README.md) en [GPU opsplitsen](../2026-12-gpu-opsplitsen/README.md) | Gebruikers delen de kernel van de node |
 | Per periode wisselen met het label | Dag-VM's, nacht-inference | Elke wissel stopt VM's en GPU-containers en kan een herstart vragen. Niet aanbevolen. **A** |
 
+Opzet met twee soorten nodes (één voor vGPU op MIG-slices, één voor containers met MIG-slices), met configuratie en voorbeelden: [hoofdstuk 9](09-vgpu-en-mig-naast-elkaar.md).
+
 ## Proef
 
 Aanvulling op [de proef in hoofdstuk 5](05-gpu-delen-mig-vgpu.md#proef), op een node zonder productie-inference:

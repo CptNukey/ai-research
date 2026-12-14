@@ -1,0 +1,54 @@
+# NIET GETEST op een cluster of GPU. Gecontroleerd: Kubernetes-schema, de velden van mig-parted v0.15.2
+# en of elke indeling binnen 7 rekeneenheden en 8 geheugeneenheden per GPU blijft (zie hoofdstuk 9).
+# Voor een containernode met H200 NVL. Profielnamen controleren met: nvidia-smi mig -lgip
+#
+# Toepassen:
+#   kubectl apply -f mig-config-containernode.yaml
+# Koppelen aan de operator: migManager.config.name: mig-containernode (zie gpu-operator-twee-nodetypes-values.yaml).
+# Een indeling kiezen. WAARSCHUWING: stop eerst al het GPU-werk op de betrokken GPU's.
+#   kubectl label node <node-naam> nvidia.com/mig.config=drie-klein-een-heel --overwrite
+#   kubectl get node <node-naam> -L nvidia.com/mig.config.state -w
+# Terugdraaien: het label op all-disabled zetten.
+#
+# Let op: een eigen ConfigMap vervangt de standaardlijst van de MIG Manager. Houd all-disabled erin.
+# Het nummer bij devices is de volgorde waarin de tool de GPU's vindt (op PCI-adres of via NVML);
+# controleer met lspci en nvidia-smi -L dat nummer 3 de kaart is die je bedoelt.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mig-containernode
+  namespace: gpu-operator
+data:
+  config.yaml: |
+    version: v1
+    mig-configs:
+      all-disabled:
+        - devices: all
+          mig-enabled: false
+
+      # Alle GPU's van de node in 7 kleine slices (18 GB).
+      alle-klein:
+        - devices: all
+          mig-enabled: true
+          mig-devices:
+            "1g.18gb": 7
+
+      # Node met 4 GPU's: drie in kleine slices, een hele GPU voor werk dat alles nodig heeft.
+      drie-klein-een-heel:
+        - devices: [0, 1, 2]
+          mig-enabled: true
+          mig-devices:
+            "1g.18gb": 7
+        - devices: [3]
+          mig-enabled: false
+
+      # Zelfde verdeling, maar met drie maten per GPU (klein, middel, groot).
+      drie-gemengd-een-heel:
+        - devices: [0, 1, 2]
+          mig-enabled: true
+          mig-devices:
+            "1g.18gb": 2
+            "2g.35gb": 1
+            "3g.71gb": 1
+        - devices: [3]
+          mig-enabled: false
