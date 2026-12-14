@@ -1,7 +1,7 @@
 # Een GPU opdelen voor onderzoekers op Kubernetes
 
 **Status:** afgerond
-**Laatst bijgewerkt:** 2026-12-08
+**Laatst bijgewerkt:** 2026-12-14
 **Versies:** NVIDIA GPU Operator v26.7.3 (device plugin v0.20.2, MIG Manager v0.15.2), DRA driver v0.5.1, Kubernetes 1.34 t/m 1.37, GPU: H200
 
 Markering: **G** = gedocumenteerd (documentatie of broncode), **A** = afgeleid (eigen conclusie). `[Bn]` verwijst naar [bronnen.md](bronnen.md).
@@ -23,7 +23,7 @@ Advies in volgorde:
 3. Begrens per namespace met een quota en laat JupyterHub stilstaande servers opruimen. Zie [beheer](04-beheer.md).
 4. Gebruik time-slicing alleen voor licht werk, waarbij het niet erg is dat gebruikers elkaars geheugen kunnen vullen of elkaar kunnen laten crashen. Zie [andere methodes](02-andere-methodes.md).
 5. **Stap nog niet over op DRA.** Op een bestaand cluster is er geen ondersteunde overstap en de interessante functies zijn alpha. Zie [DRA](03-dra.md).
-6. vGPU is voor VM's. Zie het [KubeVirt-onderzoek](../2026-12-kubevirt-gpu/05-gpu-delen-mig-vgpu.md).
+6. vGPU is voor VM's. Voor een VM met een deel van een GPU is vGPU op MIG-slices (MIG-backed vGPU) de route, ook in NVIDIA's documentatie van release 8.4 en 9.1. Zie het [KubeVirt-onderzoek](../2026-12-kubevirt-gpu/05-gpu-delen-mig-vgpu.md) en [vGPU met MIG combineren](../2026-12-kubevirt-gpu/06-vgpu-met-mig-combineren.md). Met DRA kan een VM geen MIG-slice krijgen, zie [DRA met KubeVirt](../2026-12-kubevirt-gpu/07-dra-met-kubevirt.md).
 
 Voor de onderzoekers zelf is er een [korte handleiding](05-handleiding-onderzoekers.md).
 
@@ -123,3 +123,10 @@ De versies komen uit de `values.yaml` van v26.7.3 (**G** [B8]); het testimage ui
 2. Noteer de huidige MIG-strategie en welke workloads welke GPU-resource vragen.
 3. Richt één GPU in met slices en een testnamespace met quota.
 4. Laat een paar onderzoekers de [handleiding](05-handleiding-onderzoekers.md) volgen en meet het gebruik.
+
+## Wijzigingen
+
+| Datum | Wat |
+|---|---|
+| 2026-12-08 | Eerste versie. |
+| 2026-12-14 | Verwijzingen naar het KubeVirt-onderzoek aangevuld (vGPU op MIG-slices in release 8.4 en 9.1, hoofdstuk 6 en 7) en een korte samenvatting in [andere methodes](02-andere-methodes.md#3-vgpu). De conclusies zijn niet veranderd. |

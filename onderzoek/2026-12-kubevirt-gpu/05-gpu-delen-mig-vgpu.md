@@ -45,7 +45,7 @@ Time-sliced types lopen van H200-4C (32 per GPU) via H200-17C (8) en H200-35C (4
 
 Reken ook CPU en geheugen na. 28 VM's met elk 64 GiB is al 1,75 TiB, zonder de rest van het platform. **A**
 
-Bij MIG-backed vGPU is er volgens een oudere NVIDIA-pagina (release 7) geen GPU-to-GPU-verkeer (P2P/NVLink). **G** [B30] De pagina's van release 9 bevestigen dat niet. Windows-VM's kunnen op H200 geen MIG-backed type gebruiken. **G** [B29]
+Bij MIG-backed vGPU is er geen GPU-to-GPU-verkeer (P2P over NVLink). NVIDIA's P2P-pagina's in release 8.2 en 9.1 zeggen dat alleen time-sliced vGPU's het ondersteunen, en dan alleen een vGPU met de hele framebuffer van een GPU: op H200 is dat H200-141C (NVL) of H200X-141C (SXM). **G** [B61, B62] Een oudere pagina (release 7) zei dit ook al. **G** [B30] Hetzelfde geldt voor NVSwitch; NVLink-multicast is een NVSwitch-functie en valt daarmee onder dezelfde beperking. **G** [B64] **A** Een VM die meerdere GPU's met NVLink nodig heeft, past dus alleen met een time-sliced vGPU van de hele GPU, niet met MIG-slices. **A** Meerdere MIG-backed vGPU's aan één VM (zonder P2P) ondersteunt NVIDIA op KVM "op ondersteunde GPU's"; of H200 daarbij hoort, is niet nagegaan. **G** [B63] Windows-VM's kunnen op H200 geen MIG-backed type gebruiken. **G** [B29, B60]
 
 ## Wat je altijd nodig hebt
 

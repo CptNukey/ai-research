@@ -93,10 +93,10 @@ Laat de DaemonSet `virt-handler` herstarten als de vGPU's pas na KubeVirt zijn a
 
 | Beperking | Bron |
 |---|---|
-| Meerdere VM's op één MIG-instance (time-sliced, MIG-backed): alleen RTX PRO 6000 en RTX PRO 4500 Blackwell, niet H200. **G** | B29, B50 |
-| Windows-VM's gebruiken op H200 geen MIG-backed type. **G** | B29 |
-| Live migratie niet tussen verschillende MIG-profielen; de doelhost moet dezelfde MIG-indeling hebben. **G** | B29 |
-| Geen P2P/NVLink bij MIG-backed (hoofdstuk 5). **Niet bevestigd:** de pagina's van release 9 zeggen er niets over. | B30, B29 |
+| Meerdere VM's op één MIG-instance (time-sliced, MIG-backed): alleen RTX PRO 6000 en RTX PRO 4500 Blackwell, niet H200. **G** | B29, B50, B60 |
+| Windows-VM's gebruiken op H200 geen MIG-backed type. **G** | B29, B60 |
+| Live migratie niet tussen verschillende MIG-profielen; de doelhost moet dezelfde MIG-indeling hebben. **G** | B29, B60 |
+| Geen P2P/NVLink bij MIG-backed: alleen time-sliced vGPU's met de hele framebuffer doen P2P, ook bij NVSwitch (hoofdstuk 5). **G** | B61, B62, B64 |
 | Route B: KubeVirt kan formaten niet uit elkaar houden (hoofdstuk 5). | B2 |
 | Route B met MIG: de OpenStack-gids zegt dat MIG daar niet ondersteund wordt, terwijl NVIDIA's gids MIG-backed stappen onder SR-IOV heeft. **Tegenspraak;** de OpenStack-beperking kan bij OpenStack zelf horen. Niet uitgezocht. | B45, B49 |
 
@@ -125,10 +125,11 @@ Aanvulling op [de proef in hoofdstuk 5](05-gpu-delen-mig-vgpu.md#proef), op een 
 4. Wissel van indeling met het label en kijk of de VM's en vGPU's zoals bedoeld verdwijnen en terugkomen.
 5. Herstart de node en kijk of de indeling zonder handwerk terugkomt.
 
+**Controle tegen release 8.4 (14-12-2026).** NVIDIA's pagina over MIG-backed vGPU in release 8.4 en die in release 9.1 (beide laatst bijgewerkt op 25-11-2026) zeggen hetzelfde over de punten in dit hoofdstuk: elke GPU met MIG, gelijke en gemengde indelingen (niet elke combinatie is geldig), Windows-VM's niet op H200, geen live migratie tussen verschillende MIG-profielen. **G** [B60, B29] De 8.4-pagina geeft geen H200-typenamen en geen aanmaakstappen (alleen een B200-voorbeeld en verwijzingen naar de configuratiepagina's) en zegt niets over Kubernetes, KubeVirt, P2P, licenties of driverversies. **G** [B60] De documentatie van release 8.4 hoort bij GPU Operator 26.7.3, de versie waar dit onderzoek van uitgaat. **G** [B65]
+
 ## Open punten
 
 - **Niet gevonden:** NVIDIA's lijst met geldige MIG-combinaties voor H200.
 - **Niet gevonden:** een uitdrukkelijke NVIDIA-zin dat MIG-backed en time-sliced niet op dezelfde GPU kunnen. De procedures en de code van de vGPU Device Manager wijzen die kant op.
 - **Niet geverifieerd:** of een node met een GPU in MIG-backed en een andere in time-sliced modus in de praktijk werkt.
-- **Niet bevestigd:** het ontbreken van P2P bij MIG-backed in release 9.
 - **Tegenspraak:** de licentietelling (B32) en MIG bij SR-IOV (B45 tegenover B49).

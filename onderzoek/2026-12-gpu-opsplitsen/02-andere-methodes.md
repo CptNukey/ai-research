@@ -58,6 +58,14 @@ vGPU geeft **virtuele machines** een deel van een GPU, op een H200 het best geco
 
 Uitgewerkt in het [KubeVirt-onderzoek, hoofdstuk 5](../2026-12-kubevirt-gpu/05-gpu-delen-mig-vgpu.md).
 
+Wat daar staat, in het kort:
+
+- vGPU op MIG-slices (MIG-backed vGPU) is gedocumenteerd voor alle GPU's met MIG, in NVIDIA AI Enterprise release 8.4 en 9.1. **G**
+- Een H200 kan tot 7 VM's bedienen en de slices mogen verschillende formaten hebben, al is niet elke combinatie geldig. Zie [hoofdstuk 6](../2026-12-kubevirt-gpu/06-vgpu-met-mig-combineren.md). **G**
+- Een MIG-backed vGPU doet geen P2P over NVLink; dat kan alleen met een time-sliced vGPU van een hele GPU. **G**
+- MIG-backed en time-sliced vGPU's kunnen niet op dezelfde GPU. **A**
+- Met DRA krijgt een VM geen MIG-slice; dat staat in [hoofdstuk 7](../2026-12-kubevirt-gpu/07-dra-met-kubevirt.md). **A**
+
 ## 4. HAMi en KAI Scheduler
 
 Twee open-sourceprojecten die fijner kunnen verdelen dan MIG. Kort bekeken, niet getest.
