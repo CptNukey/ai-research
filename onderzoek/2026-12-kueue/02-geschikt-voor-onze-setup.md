@@ -7,7 +7,7 @@ Geldt voor Kueue v0.21.1. **G** = gedocumenteerd, **A** = afgeleid, **T** = gete
 **Antwoord voor een server met vier GPU's in MIG-slices en zeven gebruikers (niet allemaal tegelijk actief, met enkele langlopende processen in notebooks):**
 
 - **Kueue is hier niet nodig om te beginnen.** Zeven gebruikers passen tegelijk op vier GPU's, ook met grote slices (zie 2.1). Een wachtrij heeft pas zin als er vaker meer werk is dan slices **A**.
-- **Het eigenlijke probleem zijn de langlopende processen in notebooks.** Ze houden een slice vast en hangen af van een notebookserver. Haal ze uit de notebooks en draai ze als Job. Dát is waar Kueue bij past, zodra Jobs vaak moeten wachten **A**.
+- **Het eigenlijke probleem zijn de langlopende processen in notebooks.** Ze houden een slice vast en hangen af van een notebookserver. Een Job past er technisch beter bij en is waar Kueue bij past, maar `kubectl` is volgens de eigenaar voor de meeste onderzoekers te complex. Daarom blijft langlopend werk voorlopig in het notebook, op een eigen profiel met een eigen slice (route A). Jobs vanuit het notebook met de Python-client (route B) kunnen, maar kosten rechten (paragraaf 2.3) **A**.
 - **Vaste diensten** (modelserver, chat-webinterface, OCR-service): **buiten Kueue**. Ze moeten altijd draaien, wachten heeft geen zin en Kueue kan ze alleen maar verdringen of laten wachten **A**.
 - **Notebooks**: **buiten Kueue**. Bij zeven gebruikers weegt het risico van de webhook en het verdringen niet op tegen de winst **A**. Paragraaf 2.4 geldt als dat later verandert.
 
@@ -31,7 +31,7 @@ Een indeling mag ook gemengd zijn (zie [gpu-opsplitsen](../2026-12-gpu-opsplitse
 - Zeven gebruikers met elk één slice passen tegelijk. Zeven kleine slices (`1g.18gb`) passen al op één GPU; zeven slices van `3g.71gb` passen binnen de acht die vier GPU's geven.
 - Een wachtrij ontstaat pas bij heel grote slices (`4g` of `7g`, hooguit vier) of als slices lang bezet blijven.
 - **Slices blijven vooral bezet door langlopende processen in notebooks.** Zo'n proces houdt de slice vast zolang de notebookserver draait, ook als de gebruiker weg is. Het stopt als de server stopt: bij verdringen, bij het opruimen van inactieve servers (de idle-culler stopt servers standaard na 3600 seconden inactiviteit **G** [B10]) of bij een herstart van de node. Of de culler een lopende cel als "actief" telt, heb ik niet onderzocht.
-- Een Job past hier beter: hij wacht tot er een slice vrij is, loopt zonder open notebook en kan met een checkpoint opnieuw beginnen ([voorbeeld 07](voorbeelden/07-batchjob.yaml)).
+- Een Job past hier technisch beter: hij wacht tot er een slice vrij is, loopt zonder open notebook en kan met een checkpoint opnieuw beginnen ([voorbeeld 07](voorbeelden/07-batchjob.yaml)). Maar de onderzoeker moet hem kunnen indienen, en `kubectl` valt voor de meeste onderzoekers af. Zie 2.3.
 
 ## 2.2 Wat je zonder Kueue al hebt
 
@@ -53,8 +53,19 @@ Een `ResourceQuota` in de namespace van JupyterHub geeft een gebruiker dus een f
 | Modelserver (vLLM of vergelijkbaar) | Nee, tenzij je het quota-overzicht wilt | Moet altijd draaien. Onder Kueue kan de pod worden verdrongen of ingetrokken (zie hieronder) **A** |
 | Chat-webinterface | Nee | Gebruikt zelf geen GPU; een wachtrij voor CPU en geheugen is hier niet nodig **A** |
 | OCR-service (altijd aan) | Nee | Zelfde reden als de modelserver |
-| OCR in bulk, trainen, evalueren, langlopende processen uit notebooks | **Ja**, als Job, zodra Jobs vaak moeten wachten | Past precies: wachten, prioriteit, hervatten **G** [B1]. Bij zeven gebruikers kan het ook zonder Kueue, met een vast aantal slices voor Jobs |
+| OCR in bulk, trainen, evalueren | **Ja**, als Job, zodra Jobs vaak moeten wachten | Past precies: wachten, prioriteit, hervatten **G** [B1]. Bij zeven gebruikers kan het ook zonder Kueue, met een vast aantal slices voor Jobs. Wie de Job indient, staat hieronder |
+| Langlopende processen uit notebooks | Nu **nee**: ze blijven in het notebook (route A) | Zie hieronder. Onder Kueue komen ze pas als er Jobs zijn (route B of C) |
 | Notebooks | Niet bij vier GPU's en zeven gebruikers | Zie 2.1 en 2.4 |
+
+**Langlopende processen zonder `kubectl`.** De eigenaar meldt dat `kubectl` voor de meeste onderzoekers te complex is. Dan kan een onderzoeker geen Job indienen zoals in [onderzoekswerkplek](../2026-12-onderzoekswerkplek/02-trainen-en-gebruiken.md) [B14]. Dat onderzoek noemt zelf als terugval dat trainen in een notebook blijft, met een ruimere `cull.maxAge` [B14]. Er zijn drie routes. Alles hieronder is afgeleid en niet getest **A**:
+
+| Route | Hoe | Voordeel | Nadeel en open vragen | Kueue |
+|---|---|---|---|---|
+| A. In het notebook, eigen profiel | Een apart JupyterHub-profiel voor lang werk, met een eigen slice, een ruimere `cull.maxAge` en een script dat checkpoints schrijft **G** [B10] | Geen nieuwe rechten of hulpmiddelen. Onderzoekers werken zoals nu | Het proces stopt als de notebookserver stopt, en de slice blijft bezet. Of de culler een lopende cel als actief telt, is niet onderzocht (testpunt 7) | Niet nodig: de slice is vast |
+| B. Job vanuit het notebook, met de Python-client | Een functie in het notebook maakt een Job met het label `kueue.x-k8s.io/queue-name` en `suspend: true`. Kueue beschrijft het indienen van Jobs met de Python-client, vanaf een machine met kubeconfig **G** [B16]; de aanpassing voor een notebook (in-cluster aanmelden) is van mij **A**. Zie [voorbeeld 09](voorbeelden/09-job-indienen.py) | De Job loopt zonder open notebook, wacht in de rij en hervat vanaf een checkpoint. Onderzoekers hoeven alleen Python te kennen | De notebook-pod heeft een serviceaccount met rechten op Jobs nodig. KubeSpawner zet het token alleen in de pod als er een serviceaccount is ingesteld **G** [B11]; dan heeft iedere onderzoeker die rechten **A**. Wie Jobs mag maken, kan in die namespace ook elk secret en volume koppelen **G** [B14]. De home-map is in de Job niet zichtbaar, want een volume claim hoort bij één namespace **G** [B14]. De functie beperkt niets: de rechten zitten in de Role | Ja: hier past Kueue bij |
+| C. Een indienformulier of -dienst | Een dienst buiten het notebook maakt de Job namens de onderzoeker | De onderzoeker heeft zelf geen rechten nodig | Niet onderzocht. Bouwen en beheren is extra werk | Ja |
+
+**Keuze (afgeleid):** begin met route A. Het kost niets extra en past bij zeven gebruikers. Kies route B pas als lange runs vaak verloren gaan of slices te lang bezet blijven, en beoordeel dan eerst de rechten (testpunt 8). Bij route B horen een namespace per team en Pod Security `restricted`, zoals [onderzoekswerkplek, afscherming](../2026-12-onderzoekswerkplek/04-afscherming.md#rechten-op-jobs) aanbeveelt [B14].
 
 **Waarom diensten buiten Kueue (afgeleid uit de documentatie):**
 
@@ -112,7 +123,8 @@ Dit is het kleinste testplan om de afgeleide punten te controleren, op een testc
 4. Een modelserver die langer dan de timeout nodig heeft om te laden: wordt de toelating ingetrokken?
 5. Een uitrol van een Deployment bij volle quota.
 6. Kueue-pod stoppen: kan er dan nog een pod worden aangemaakt in een beheerde namespace en in een niet-beheerde?
-7. Een notebook met een langlopende cel (uren, zonder invoer): telt de idle-culler dat als actief, of stopt hij de server na het uur? Dit is los van Kueue en bepaalt of langlopende processen in notebooks kunnen blijven.
+7. Een notebook met een langlopende cel (uren, zonder invoer): telt de idle-culler dat als actief, of stopt hij de server na het uur? Dit is los van Kueue en bepaalt of langlopende processen in notebooks kunnen blijven (route A).
+8. Route B: dien met het serviceaccount uit [voorbeeld 09](voorbeelden/09-job-vanuit-notebook.yaml) een Job in vanuit een notebook. Controleer (a) dat de Job in de wachtrij komt en later start, (b) dat het notebook geen Job kan maken in een andere namespace, (c) wat een gebruiker nog meer kan met het token (probeer een secret of volume in de teamnamespace te koppelen), en (d) dat een Job die wacht zichtbaar is voor de gebruiker.
 
 ## 2.7 Alternatieven
 

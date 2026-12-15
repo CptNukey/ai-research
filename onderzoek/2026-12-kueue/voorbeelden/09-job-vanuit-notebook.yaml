@@ -1,0 +1,50 @@
+# Kueue v0.21.1, Kubernetes 1.35 tot en met 1.37. Gevalideerd tegen de schema's, NIET getest op een cluster.
+#
+# Route B uit hoofdstuk 2.3: een notebook mag Jobs indienen in een teamnamespace, zonder `kubectl`.
+# De Jobs maakt het script 09-job-indienen.py met de Python-client van Kubernetes.
+# Vervang <jupyterhub-namespace> en <team>.
+#
+# LET OP, dit verruimt rechten: wie in het notebook zit, kan met dit serviceaccount elke Job
+# maken die de Role toestaat, ook zonder het script. Wie Jobs mag maken in een namespace kan
+# daar ook elk secret, elke ConfigMap en elk volume koppelen. Gebruik daarom een namespace
+# per team, met Pod Security `restricted` (zie onderzoekswerkplek, afscherming).
+# Terugdraaien: verwijder de RoleBinding en haal `serviceAccountName` uit de hub-values.
+#
+# Hub-instelling die erbij hoort (niet hier, maar in de values van de JupyterHub-chart):
+#   singleuser.serviceAccountName: notebook-indiener
+# Zonder serviceaccount laat KubeSpawner het token weg uit de notebook-pod. Met een
+# serviceaccount staat het token er wel in. Alle notebooks krijgen dan hetzelfde serviceaccount.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: notebook-indiener
+  namespace: <jupyterhub-namespace>
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: job-indiener
+  namespace: onderzoek-<team>
+rules:
+# Indienen en volgen. `delete` staat er bewust niet in: het zou elke gebruiker laten
+# verwijderen wat een ander heeft ingediend.
+- apiGroups: ["batch"]
+  resources: ["jobs"]
+  verbs: ["create", "get", "list", "watch"]
+- apiGroups: [""]
+  resources: ["pods", "pods/log"]
+  verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: notebook-indiener
+  namespace: onderzoek-<team>
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: job-indiener
+subjects:
+- kind: ServiceAccount
+  name: notebook-indiener
+  namespace: <jupyterhub-namespace>
