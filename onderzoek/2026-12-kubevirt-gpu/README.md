@@ -1,7 +1,7 @@
 # KubeVirt met NVIDIA H200: dichtgezette GPU-VM's voor onderzoekers
 
 **Status:** afgerond (bureauonderzoek, niet getest op hardware)
-**Laatst bijgewerkt:** 2026-12-14
+**Laatst bijgewerkt:** 2026-12-15
 **Versies:** KubeVirt v1.10.0 · CDI v1.67.0 · NVIDIA GPU Operator v26.7.3 · vGPU Device Manager v0.5.2 · NVIDIA AI Enterprise 8.x/9.x (documentatie) · NVIDIA DRA driver v0.5.1 · MIG Manager (mig-parted) v0.15.2 · Kubernetes 1.35–1.37
 
 ## Vraag
@@ -261,3 +261,4 @@ Mogelijk vervolgonderzoek: Kata Containers met GPU passthrough, waarbij JupyterH
 | 2026-12-14 | Toegevoegd aan hoofdstuk 7: wat er gebeurt als een VM een MIG-slice via DRA vraagt (bevindingen 38 t/m 41, bron B72). De conclusie is niet veranderd. |
 | 2026-12-14 | Toegevoegd: vGPU op MIG-slices naast alleen MIG op andere kaarten (hoofdstuk 9): het kan niet op één node, wel op twee soorten nodes. Bevindingen 34 t/m 37, twee voorbeelden, bronnen B70 en B71. Hoofdstuk 5 en 6 verwijzen ernaar. Het advies is niet veranderd. |
 | 2026-12-11 | Toegevoegd: KubeVirt met DRA (hoofdstuk 7): werking, MIG, wat er anders wordt, opzet, voor- en nadelen, vijf voorbeelden. Hoofdstuk 1 verwijst nu naar hoofdstuk 7. Het advies is niet veranderd: voor VM's met een deel van een GPU blijft MIG-backed vGPU de route; DRA geeft een hele GPU per VM. |
+| 2026-12-15 | Bron B43 vervangen door een vendor-neutrale bron (Intel) en B73 toegevoegd, in hoofdstuk 5 bij "Controleer of route A echt openstaat". De claim over AMD EPYC 9005 is vervallen: daarvoor is geen neutrale bron gevonden. De conclusie is niet veranderd. |
