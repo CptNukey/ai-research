@@ -24,6 +24,7 @@ templates/           sjabloon voor een nieuw onderzoek
 
 | Onderzoek | Vraag | Status | Laatst bijgewerkt |
 |---|---|---|---|
+| [Een vrijere werkplek dan JupyterHub](onderzoek/2026-12-vrije-werkplek/README.md) | Wat kan er naast KubeVirt om onderzoekers met een deel van een GPU meer vrijheid te geven (pakketten, root, Docker, SSH), op een cluster waar ook vLLM draait? Antwoord, opties en tests in het README. | afgerond | 2026-12-15 |
 | [Alternatieven voor KubeVirt](onderzoek/2026-12-onderzoekswerkplek/README.md) | Hoe werken onderzoekers air-gapped met een deel van een GPU, zonder VM's: trainen en modellen gebruiken met PyTorch? | afgerond | 2026-12-08 |
 | [KubeVirt met H200-GPU's](onderzoek/2026-12-kubevirt-gpu/README.md) | Kunnen onderzoekers dichtgezette GPU-VM's krijgen in plaats van JupyterHub, ook met een deel van een GPU (MIG, vGPU), wat verandert er met DRA, wat kost vGPU en hoe combineer je vGPU en MIG met de GPU Operator en kan een VM via DRA een MIG-slice krijgen? Conclusie in hoofdstuk 10. | afgerond | 2026-12-15 |
 | [Een GPU opdelen voor onderzoekers](onderzoek/2026-12-gpu-opsplitsen/README.md) | Hoe deel je een GPU op (MIG, time-slicing, vGPU, DRA) en geef je onderzoekers veilig een klein stuk? | afgerond | 2026-12-14 |

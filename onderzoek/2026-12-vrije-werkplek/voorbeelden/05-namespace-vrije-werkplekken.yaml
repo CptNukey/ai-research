@@ -1,0 +1,26 @@
+# NIET GETEST op een cluster. Namespace voor Coder-werkplekken (of voor een tweede JupyterHub-namespace).
+# - Pod Security 'baseline' wordt afgedwongen; pods die niet aan 'restricted' voldoen, krijgen een waarschuwing.
+#   Wil je alleen non-root werkplekken (zoals in 04-coder-template-gpu.tf), zet `enforce` dan op 'restricted'.
+# - De quota begrenst het totaal aan slices voor ALLE werkplekken in deze namespace samen.
+#   Per gebruiker begrenzen kan hiermee niet (zie hoofdstuk 02, Coder).
+# Pas de namen van de slices en de aantallen aan op wat vLLM en JupyterHub overlaten.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: vrije-werkplekken
+  labels:
+    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/audit: restricted
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: gpu-slices
+  namespace: vrije-werkplekken
+spec:
+  hard:
+    # Voor uitgebreide resources telt alleen het voorvoegsel `requests.`.
+    requests.nvidia.com/mig-1g.18gb: "2"
+    requests.nvidia.com/mig-2g.35gb: "1"
+    pods: "20"
