@@ -1,0 +1,53 @@
+# NIET GETEST op een cluster. Testpod voor testpunt T1 (zie hoofdstuk 03): werken user namespaces hier?
+# Doet een beheerder, in een testnamespace met Pod Security 'baseline'. Maakt niets kapot:
+# één pod en één volume claim; opruimen met `kubectl delete -f 02-test-userns-cpu.yaml`.
+#
+# Vervang <test-namespace> en <opslagklasse-home> (de klasse waarmee de home-volumes van onderzoekers worden gemaakt).
+# Verwacht resultaat in de logs: `uid=0(root)`, een uid_map waarvan de tweede kolom NIET 0 is,
+# en een bestand `proef` op de volume. Een foutmelding met MOUNT_ATTR_IDMAP betekent dat het
+# bestandssysteem van de volume geen idmap mounts ondersteunt (NFS bijvoorbeeld).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: test-userns-home
+  namespace: <test-namespace>
+spec:
+  accessModes: ["ReadWriteOnce"]
+  storageClassName: <opslagklasse-home>
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: test-userns-cpu
+  namespace: <test-namespace>
+spec:
+  hostUsers: false
+  restartPolicy: Never
+  containers:
+    - name: test
+      image: registry.example.internal/test/ubuntu:24.04
+      command:
+        - sh
+        - -c
+        - |
+          id
+          cat /proc/self/uid_map
+          touch /home-test/proef && ls -ln /home-test
+          sleep 600
+      securityContext:
+        runAsUser: 0
+        allowPrivilegeEscalation: true
+        capabilities:
+          drop: ["NET_RAW"]
+        seccompProfile:
+          type: RuntimeDefault
+      volumeMounts:
+        - name: home-test
+          mountPath: /home-test
+  volumes:
+    - name: home-test
+      persistentVolumeClaim:
+        claimName: test-userns-home

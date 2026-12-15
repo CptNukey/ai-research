@@ -1,0 +1,44 @@
+# NIET GETEST op een cluster.
+# Wel gecontroleerd: het pod-manifest dat Zero to JupyterHub 4.4.5 en KubeSpawner 7.1.0 hieruit maken
+# is geldig voor de Kubernetes-schema's 1.35, 1.36 en 1.37 en voldoet aan de 'baseline'-regels voor capabilities,
+# host-namespaces, privileged, hostPath en seccomp.
+#
+# Voeg dit item toe aan `singleuser.profileList` van je bestaande values
+# (zie ../../2026-12-onderzoekswerkplek/voorbeelden/jupyterhub-values.yaml). Lijsten worden door Helm
+# niet samengevoegd: kopieer het item dus in je eigen lijst.
+#
+# Voorwaarden:
+# - De namespace van JupyterHub staat op Pod Security 'baseline'. 'restricted' weigert dit profiel,
+#   want root met sudo heeft de standaard-capabilities nodig en mag rechten verhogen.
+# - Kubernetes 1.33 of nieuwer, kernel 6.3 of nieuwer, containerd 2.0 of nieuwer (zie hoofdstuk 01).
+# - De opslagklasse van de home-volume ondersteunt idmap mounts (NFS niet).
+#   Faalt dit, haal dan `hostUsers: false` weg. Het profiel draait dan met echte root op de node:
+#   alleen doen als je dat risico bewust accepteert.
+# - Dit profiel heeft bewust GEEN GPU. Zie hoofdstuk 01 over `hostUsers: false` met een GPU.
+singleuser:
+  profileList:
+    - display_name: "Vrij: root en apt, zonder GPU"
+      description: "Eigen systeempakketten installeren met sudo. Wat je met apt installeert verdwijnt na stoppen; je home blijft."
+      kubespawner_override:
+        # De docker-stacks-images moeten als root starten om sudo te kunnen geven.
+        # Daarna draait de notebook-server zelf als gewone gebruiker (NB_UID, standaard 1000).
+        uid: 0
+        gid: 0
+        environment:
+          GRANT_SUDO: "yes"
+          CHOWN_HOME: "yes"
+        # KubeSpawner voegt dit samen met `container_security_context` uit de hub-configuratie
+        # (daar staan runAsNonRoot en drop ALL). Daarom worden die hier expliciet overschreven.
+        container_security_context:
+          runAsNonRoot: false
+          # Nodig voor sudo: zonder dit blokkeert de kernel het verhogen van rechten.
+          allowPrivilegeEscalation: true
+          # Sudo en apt hebben de standaard-capabilities nodig (CHOWN, SETUID, SETGID, ...).
+          # Alleen NET_RAW gaat eraf: dat is nergens voor nodig.
+          capabilities:
+            drop: ["NET_RAW"]
+          seccompProfile:
+            type: RuntimeDefault
+        extra_pod_config:
+          # Root in de pod is op de node een gewone gebruiker zonder rechten.
+          hostUsers: false

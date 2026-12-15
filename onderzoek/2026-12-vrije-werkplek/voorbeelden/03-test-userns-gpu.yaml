@@ -1,0 +1,31 @@
+# NIET GETEST op een cluster. Testpod voor testpunt T2 (zie hoofdstuk 03): werkt `hostUsers: false`
+# samen met een MIG-slice? De documentatie van de GPU Operator zegt van niet, een issue van de container
+# toolkit zegt dat het met 1.20.1 wel werkte en met 1.20.2 niet (hoofdstuk 01). Dit testpunt beslist.
+#
+# Doe dit op een testnode of buiten werktijd: de pod claimt een echte slice zolang hij draait.
+# Opruimen: `kubectl delete -f 03-test-userns-gpu.yaml`.
+# Noteer bij de uitkomst de versies van de container toolkit, het stuurprogramma, containerd en runc.
+#
+# Vervang <test-namespace>. Zet `runtimeClassName: nvidia` alleen als jullie GPU Operator zo is ingericht.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: test-userns-gpu
+  namespace: <test-namespace>
+spec:
+  hostUsers: false
+  restartPolicy: Never
+  containers:
+    - name: test
+      image: registry.example.internal/test/cuda-base:<tag>
+      command: ["sh", "-c", "id; cat /proc/self/uid_map; nvidia-smi -L; sleep 600"]
+      securityContext:
+        runAsUser: 0
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: ["ALL"]
+        seccompProfile:
+          type: RuntimeDefault
+      resources:
+        limits:
+          nvidia.com/mig-1g.18gb: "1"
