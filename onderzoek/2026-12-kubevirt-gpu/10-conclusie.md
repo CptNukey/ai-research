@@ -4,6 +4,8 @@ Markering: **G** = gedocumenteerd (documentatie of broncode), **A** = afgeleid (
 
 Toegevoegd op 2026-12-14. Vat hoofdstuk 1 t/m 9 samen. Dit hoofdstuk bevat geen nieuwe commando's. Het is bureauonderzoek: **niets is getest** op een cluster of op GPU-hardware.
 
+Aanvulling van 2026-12-15: [hoofdstuk 11](11-andere-routes-en-harvester.md) bekijkt andere routes om een GPU te delen (HAMi, Open-IOV, NVIDIA's open-source vGPU-werk, GPU Fractioning Operator) en Harvester. Geen daarvan verandert de conclusie hieronder: voor een VM met een deel van een GPU blijft NVIDIA vGPU de route, en containers en vGPU-VM's kunnen ook met Harvester alleen op aparte nodes.
+
 ## Klopt de samenvatting?
 
 De vraag was: klopt het dat alleen KubeVirt met vGPU op MIG-slices overblijft, dat daarvoor de hele node in vGPU-modus moet, en dat op die node geen containers met een MIG-slice kunnen draaien? **Ja, met twee kanttekeningen.**
