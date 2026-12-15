@@ -91,7 +91,7 @@ Let op:
 - De quota geldt voor de namespace, niet per persoon. Draaien alle JupyterHub-gebruikers in één namespace, dan komt de grens per persoon uit het profiel: 1 slice per server, en 1 server per persoon zolang "named servers" uit staat. **A**
 - Is de quota vol, dan wordt een nieuwe pod geweigerd. Is er quota maar geen vrije slice, dan blijft de pod `Pending`. **A**
 
-Wil je een wachtrij in plaats van weigeren of `Pending`, dan is Kueue de kandidaat; die kan ook met DRA rekenen (**G** [B16]). Niet uitgewerkt.
+Wil je een wachtrij in plaats van weigeren of `Pending`, dan is Kueue de kandidaat; die kan ook met DRA rekenen (**G** [B16]). Uitgewerkt in het [onderzoek naar Kueue](../2026-12-kueue/README.md); MIG-slices met DRA en Kueue zijn daar niet uitgeprobeerd.
 
 ## 3. JupyterHub
 

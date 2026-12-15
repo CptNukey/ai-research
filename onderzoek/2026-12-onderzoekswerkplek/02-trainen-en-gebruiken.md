@@ -63,6 +63,8 @@ Twee aandachtspunten:
 - Kueue beheert in deze opzet alleen Jobs met het label `kueue.x-k8s.io/queue-name`. Een Job zonder label gaat buiten de rij om; de quota van de namespace begrenst die nog wel. **A**
 - De wachtrij weet niets van notebooks. Geef jobs en notebooks daarom verschillende MIG-profielen. **A**
 
+Meer over Kueue (werking, installatie, wanneer het zin heeft) staat in het [onderzoek naar Kueue](../2026-12-kueue/README.md). Dat is gelezen voor v0.21.1; dit hoofdstuk voor v0.21.0.
+
 **Kubeflow Trainer 2.4.0 en KubeRay 1.8.0 zijn nu niet nodig.** Ze zijn bedoeld voor verdeelde training en Ray-clusters. **G** [B11, B12] Met één slice per training voegt dat niets toe. **A**
 
 ## Data en code bij de Job krijgen

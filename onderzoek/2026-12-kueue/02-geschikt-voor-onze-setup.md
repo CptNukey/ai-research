@@ -4,15 +4,34 @@ Geldt voor Kueue v0.21.1. **G** = gedocumenteerd, **A** = afgeleid, **T** = gete
 
 **Alles in dit hoofdstuk over gedrag in de praktijk is afgeleid en niet getest op een cluster.** Het gedrag van Kueue met JupyterHub en vLLM is nergens beschreven in de documentatie die ik heb gevonden **G** [B2][B3][B4][B5].
 
-**Antwoord:**
+**Antwoord voor een server met vier GPU's in MIG-slices en zeven gebruikers (niet allemaal tegelijk actief, met enkele langlopende processen in notebooks):**
 
-- **Vaste diensten** (modelserver, chat-webinterface, OCR-service): **nee**, laat ze buiten Kueue. Ze moeten altijd draaien, wachten heeft geen zin en Kueue kan ze alleen maar verdringen of laten wachten **A**.
-- **Batchwerk** (trainen, OCR in bulk): **ja**. Dit is waar Kueue voor is gemaakt en het risico is het kleinst.
-- **Notebooks**: **alleen als er vaak meer vraag is dan GPU-slices**, en met de voorwaarden in paragraaf 2.4. Anders is een vaste verdeling van slices eenvoudiger.
+- **Kueue is hier niet nodig om te beginnen.** Zeven gebruikers passen tegelijk op vier GPU's, ook met grote slices (zie 2.1). Een wachtrij heeft pas zin als er vaker meer werk is dan slices **A**.
+- **Het eigenlijke probleem zijn de langlopende processen in notebooks.** Ze houden een slice vast en hangen af van een notebookserver. Haal ze uit de notebooks en draai ze als Job. Dát is waar Kueue bij past, zodra Jobs vaak moeten wachten **A**.
+- **Vaste diensten** (modelserver, chat-webinterface, OCR-service): **buiten Kueue**. Ze moeten altijd draaien, wachten heeft geen zin en Kueue kan ze alleen maar verdringen of laten wachten **A**.
+- **Notebooks**: **buiten Kueue**. Bij zeven gebruikers weegt het risico van de webhook en het verdringen niet op tegen de winst **A**. Paragraaf 2.4 geldt als dat later verandert.
 
-## 2.1 Uitgangspunt
+## 2.1 Uitgangspunt: vier GPU's, zeven gebruikers
 
-Een GPU-server (of een paar) met GPU's die in MIG-slices zijn verdeeld, met daarop JupyterHub met CUDA, een LLM-server (zoals vLLM), een chat-webinterface en OCR. Hoeveel gebruikers er tegelijk zijn en hoeveel slices er zijn, is niet bekend; dat bepaalt of een wachtrij zin heeft. Zie [Scope en aannames](README.md#scope-en-aannames).
+De eigenaar gaf op 2026-12-15 deze gegevens: één GPU-server met vier GPU's die in MIG-slices zijn verdeeld, zeven gebruikers die niet allemaal tegelijk actief zijn, en enkele langlopende processen in notebooks. Daarnaast draaien JupyterHub met CUDA, een LLM-server (zoals vLLM), een chat-webinterface en OCR. De MIG-indeling en de duur van "langlopend" zijn niet bekend. Zie [Scope en aannames](README.md#scope-en-aannames).
+
+**Hoeveel slices passen er?** Ik ga uit van H200-GPU's, zoals in de eerdere onderzoeken (of het H200 NVL of HGX is, is onbekend). Per GPU zijn de aantallen **G** [B14]; de kolom met vier GPU's is eigen rekenwerk **A**:
+
+| Profiel | Per GPU | Op vier GPU's |
+|---|---|---|
+| `1g.18gb` | 7 | 28 |
+| `1g.35gb` | 4 | 16 |
+| `2g.35gb` | 3 | 12 |
+| `3g.71gb` | 2 | 8 |
+| `4g.71gb` | 1 | 4 |
+| `7g.141gb` | 1 | 4 |
+
+Een indeling mag ook gemengd zijn (zie [gpu-opsplitsen](../2026-12-gpu-opsplitsen/README.md#welke-maat) [B14]). Gevolgen **A**:
+
+- Zeven gebruikers met elk één slice passen tegelijk. Zeven kleine slices (`1g.18gb`) passen al op één GPU; zeven slices van `3g.71gb` passen binnen de acht die vier GPU's geven.
+- Een wachtrij ontstaat pas bij heel grote slices (`4g` of `7g`, hooguit vier) of als slices lang bezet blijven.
+- **Slices blijven vooral bezet door langlopende processen in notebooks.** Zo'n proces houdt de slice vast zolang de notebookserver draait, ook als de gebruiker weg is. Het stopt als de server stopt: bij verdringen, bij het opruimen van inactieve servers (de idle-culler stopt servers standaard na 3600 seconden inactiviteit **G** [B10]) of bij een herstart van de node. Of de culler een lopende cel als "actief" telt, heb ik niet onderzocht.
+- Een Job past hier beter: hij wacht tot er een slice vrij is, loopt zonder open notebook en kan met een checkpoint opnieuw beginnen ([voorbeeld 07](voorbeelden/07-batchjob.yaml)).
 
 ## 2.2 Wat je zonder Kueue al hebt
 
@@ -34,8 +53,8 @@ Een `ResourceQuota` in de namespace van JupyterHub geeft een gebruiker dus een f
 | Modelserver (vLLM of vergelijkbaar) | Nee, tenzij je het quota-overzicht wilt | Moet altijd draaien. Onder Kueue kan de pod worden verdrongen of ingetrokken (zie hieronder) **A** |
 | Chat-webinterface | Nee | Gebruikt zelf geen GPU; een wachtrij voor CPU en geheugen is hier niet nodig **A** |
 | OCR-service (altijd aan) | Nee | Zelfde reden als de modelserver |
-| OCR in bulk, trainen, evalueren | **Ja**, als Job | Past precies: wachten, prioriteit, hervatten **G** [B1] |
-| Notebooks | Mogelijk, met voorwaarden | Zie 2.4 |
+| OCR in bulk, trainen, evalueren, langlopende processen uit notebooks | **Ja**, als Job, zodra Jobs vaak moeten wachten | Past precies: wachten, prioriteit, hervatten **G** [B1]. Bij zeven gebruikers kan het ook zonder Kueue, met een vast aantal slices voor Jobs |
+| Notebooks | Niet bij vier GPU's en zeven gebruikers | Zie 2.1 en 2.4 |
 
 **Waarom diensten buiten Kueue (afgeleid uit de documentatie):**
 
@@ -50,6 +69,8 @@ Een `ResourceQuota` in de namespace van JupyterHub geeft een gebruiker dus een f
 Wil je de diensten toch in het overzicht, dan staat er een voorbeeld in [voorbeeld 03](voorbeelden/03-diensten-onder-kueue.yaml): een eigen ClusterQueue waarvan niets wordt uitgeleend.
 
 ## 2.4 Notebooks onder Kueue
+
+**Voor vier GPU's en zeven gebruikers is dit niet nodig (zie 2.1).** Lees dit als het aantal gebruikers of de vraag naar slices groeit.
 
 **Wat het oplevert:** een gebruiker krijgt bij een volle pool geen foutmelding maar komt in een rij; teams hebben een eigen quota; batchjobs kunnen plaatsmaken **A**.
 
@@ -70,7 +91,7 @@ Wil je de diensten toch in het overzicht, dan staat er een voorbeeld in [voorbee
 | Hub en proxy raken ook in de rij | Alleen als in de namespace van JupyterHub een LocalQueue `default` staat of `manageJobsWithoutQueueName: true` is ingesteld **G** [B4][B6]. Doe dat niet in die namespace |
 | Eén gebruiker neemt alle quota | Binnen één LocalQueue is er geen eerlijke verdeling per gebruiker (zie 1.5) **A**. KubeSpawner kan elke gebruiker in een eigen namespace starten (`enable_user_namespaces`, standaard uit), maar de hub heeft dan veel meer rechten nodig en de pod-reflector gaat over alle namespaces **G** [B11]. Niet verder onderzocht |
 
-**Eigen oordeel (afgeleid):** voor notebooks levert Kueue weinig op zolang er genoeg slices zijn en weinig gelijktijdige gebruikers. Het begint te lonen als batchjobs en notebooks om dezelfde slices vechten: dan geeft de prioriteit een duidelijk antwoord op de vraag wie voorgaat.
+**Eigen oordeel (afgeleid):** voor notebooks levert Kueue weinig op zolang er genoeg slices zijn en weinig gelijktijdige gebruikers, zoals bij zeven gebruikers op vier GPU's. Het begint te lonen als Jobs en notebooks om dezelfde slices vechten: dan geeft de prioriteit een duidelijk antwoord op de vraag wie voorgaat. Een langlopend proces in een notebook is het slechtste geval voor verdringen: het gaat bij verdringen volledig verloren.
 
 ## 2.5 Beheerlast en risico's
 
@@ -91,6 +112,7 @@ Dit is het kleinste testplan om de afgeleide punten te controleren, op een testc
 4. Een modelserver die langer dan de timeout nodig heeft om te laden: wordt de toelating ingetrokken?
 5. Een uitrol van een Deployment bij volle quota.
 6. Kueue-pod stoppen: kan er dan nog een pod worden aangemaakt in een beheerde namespace en in een niet-beheerde?
+7. Een notebook met een langlopende cel (uren, zonder invoer): telt de idle-culler dat als actief, of stopt hij de server na het uur? Dit is los van Kueue en bepaalt of langlopende processen in notebooks kunnen blijven.
 
 ## 2.7 Alternatieven
 

@@ -2,6 +2,9 @@
 # Gevalideerd tegen het values-schema van de chart (aanvulling op de standaardwaarden),
 # NIET getest op een cluster en niet getest met een echte wachtrij.
 #
+# Alleen nodig als je notebooks onder Kueue wilt brengen. Voor vier GPU's en zeven
+# gebruikers is dat niet de aanbeveling (zie 02-geschikt-voor-onze-setup.md, 2.1).
+#
 # Notebook-pods van gebruikers krijgen een queue-label. Alleen pods met dit label
 # worden door Kueue vastgehouden; de pods van JupyterHub zelf niet.
 # Voorwaarde: de namespace van JupyterHub heeft het label managed-by-kueue=true en
