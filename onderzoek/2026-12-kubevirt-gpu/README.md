@@ -28,6 +28,8 @@ Vervolgvraag (15-12-2026): werkt KubeVirt ook op een andere manier om een GPU te
 
 Vervolgvraag (15-12-2026, tweede): biedt Harvester een oplossing om containers en KubeVirt-VM's op dezelfde node te draaien?
 
+Vervolgvraag (15-12-2026, derde): maakt Open-IOV het mogelijk om MIG-slices met containers aan te bieden en KubeVirt-VM's op één node?
+
 ## Antwoord en advies
 
 **Ja. Een VM hoeft geen hele GPU te krijgen: met NVIDIA vGPU kan elke VM een MIG-slice krijgen, tot 7 VM's per H200.** Gewone PCI passthrough kan alleen hele GPU's geven. Uitwerking: [05-gpu-delen-mig-vgpu.md](05-gpu-delen-mig-vgpu.md).
@@ -46,7 +48,7 @@ Vervolgvraag (15-12-2026, tweede): biedt Harvester een oplossing om containers e
 
 **Vervolg (14-12-2026, conclusie): dat klopt, met twee kanttekeningen.** vGPU is de enige manier om een GPU over VM's te delen, maar er zijn twee soorten: MIG-backed (aanbevolen) en time-sliced. Op een node in vGPU-modus draaien ook geen containers met een hele GPU. Wat wel en niet kan, met de reden en de bronnen: [10-conclusie.md](10-conclusie.md).
 
-**Vervolg (15-12-2026, andere routes en Harvester): voor een VM met een deel van een GPU blijft NVIDIA vGPU de enige bruikbare route; HAMi en NVIDIA's GPU Fractioning Operator werken alleen voor containers, Open-IOV is een pre-release in de homelab-fase en NVIDIA's open-source vGPU-manager voor Nova is nog in ontwikkeling.** Harvester v1.9.0 kan containers met GPU en vGPU-VM's in één cluster draaien, maar per node, met een label. Dat lost "op dezelfde node" niet op. Het advies is niet veranderd. Uitwerking, met wat niet gevonden is: [11-andere-routes-en-harvester.md](11-andere-routes-en-harvester.md). Niet getest.
+**Vervolg (15-12-2026, andere routes en Harvester): voor een VM met een deel van een GPU blijft NVIDIA vGPU de enige bruikbare route; HAMi en NVIDIA's GPU Fractioning Operator werken alleen voor containers, Open-IOV (v1.0.x) draait volgens eigen opgave op Turing en Blackwell GB10 maar niet op Hopper, en NVIDIA's open-source vGPU-manager voor Nova is nog in ontwikkeling.** Open-IOV maakt "MIG-slices voor containers én KubeVirt-VM's op één node" nu niet mogelijk: het claimt de GPU exclusief, noemt MIG alleen als plan en heeft geen Kubernetes- of KubeVirt-integratie. Harvester v1.9.0 kan containers met GPU en vGPU-VM's in één cluster draaien, maar per node, met een label. Dat lost "op dezelfde node" niet op. Het advies is niet veranderd. Uitwerking, met wat niet gevonden is: [11-andere-routes-en-harvester.md](11-andere-routes-en-harvester.md). Niet getest.
 
 Of het past, hangt af van drie dingen:
 
@@ -174,7 +176,7 @@ Markering: **G** = gedocumenteerd, **A** = afgeleid (eigen conclusie). `[Bn]` ve
 | 44 | HAMi v2.11.1 (CNCF Incubating) deelt GPU's alleen voor Kubernetes-pods, met een bibliotheek en `/etc/ld.so.preload` in de container; de repository noemt KubeVirt, VM's en libvirt niet | G | B74 |
 | 45 | HAMi's eigen beveiligingsdocument noemt de begrenzing geen harde beveiligingsgrens tegen een workload met genoeg rechten | G | B74 |
 | 46 | HAMi kan een VM geen deel van een GPU geven, omdat de hook in de container zit en een VM een eigen kernel en driver heeft | A | B74 |
-| 47 | Open-IOV 1.0 (pre-release, december 2026) wil vGPU zonder NVIDIA-licentie bieden door de GSP te emuleren; alleen initialisatie is bevestigd, op een Turing TU104; het doorsturen van GPU-werk is niet af; Kubernetes en KubeVirt worden niet genoemd | G | B75, B76, B77 |
+| 47 | Open-IOV (v1.0.0 van 11-12-2026) wil vGPU zonder NVIDIA-licentie bieden door de GSP te emuleren (`vgsp.ko`, VFIO mdev). De wiki meldt CUDA-uitvoering in VM's op Turing TU104 en Blackwell GB10 (eigen opgave, niet onafhankelijk getest); nieuwsberichten en de README zeggen dat het doorsturen van GPU-werk nog niet af is (tegenspraak) | G | B75, B76, B77, B91, B92, B95 |
 | 48 | NVIDIA werkt aan een open-source vGPU-manager voor de Nova-kerneldriver (patchreeks v2 van 14-09-2026); het is een lopende inspanning, meer verwacht voor Linux 7.5 | G | B78, B79, B80 |
 | 49 | NVIDIA's GPU Fractioning Operator is open source, draait naast de GPU Operator en begrenst GPU-geheugen per container met MPS en CUDA 13.4; VM's worden niet genoemd, en versie en productiestatus ontbreken | G | B81 |
 | 50 | Harvester heeft MIG-backed vGPU voor VM's sinds v1.7.0, voor A100, H100 en H200; de documentatie zegt niets over licenties of over containers op dezelfde GPU of node | G | B82, B88, B89 |
@@ -182,6 +184,13 @@ Markering: **G** = gedocumenteerd, **A** = afgeleid (eigen conclusie). `[Bn]` ve
 | 52 | Harvester noemt MIG niet voor deze containers en zegt niet uitdrukkelijk of één node of GPU beide kan; het issue (#5321) staat op mijlpaal 1.10.0 | G | B83, B84, B85 |
 | 53 | Harvester lost "containers en vGPU-VM's op één node" dus niet op: het label geldt per node, net als NVIDIA's workloadtype | A | B83, B84, B11 |
 | 54 | Harvester wordt als eigen besturingssysteem op bare metal geïnstalleerd; de installatiepagina noemt installeren op een bestaand Kubernetes- of RKE2-cluster niet | G | B86 |
+| 55 | Open-IOV noemt Hopper/datacenter (H100, H200 staan niet bij naam in de matrix) alleen als doel; MIG komt alleen voor als plan voor een MIG-bewust planningsbeleid | G | B94, B98 |
+| 56 | Open-IOV's `vgsp.ko` claimt de GPU exclusief en koppelt de NVIDIA-hostdriver los zolang het draait; de documentatie zegt niets over containers | G | B96 |
+| 57 | Een container kan die GPU dus niet tegelijk met Open-IOV-VM's gebruiken, en MIG-slices voor containers komen via de NVIDIA-hostdriver | A | B96 |
+| 58 | Open-IOV: twee VM's tegelijk op één GPU getest (TU104); harde VRAM-quota, eerlijke verdeling tussen VM's, beveiligingshardening en een audit zijn nog open; het project beveelt audit en fuzzing aan vóór niet-vertrouwde gasten | G | B95, B97, B98 |
+| 59 | Kubernetes, KubeVirt, containers en device plugin worden nergens in de Open-IOV-documentatie genoemd; gebruik van de mdev-types door KubeVirt is niet beschreven | G | B91, B92, B93, B95, B97, B98 |
+| 60 | Open-IOV hangt af van interne NVIDIA-interfaces die niet gegarandeerd stabiel zijn; gevalideerd op driver 570.144 (TU104) en 580.178.04 en 580.196.07 (GB10) | G | B99 |
+| 61 | Open-IOV maakt "MIG-slices voor containers en KubeVirt-VM's op één node" nu niet mogelijk; een verdeling per GPU is denkbaar maar nergens beschreven of getest | A | B94, B96, B98 |
 
 ## Hoofdstukken
 
@@ -258,7 +267,9 @@ De volledige lijst staat in [02-installatie-airgapped.md](02-installatie-airgapp
 - **Niet geverifieerd:** welke Kubernetes-versie de metadata-bestanden nodig heeft met driver v0.5.1.
 - **Niet uitgezocht:** de overige images van de `GPUCluster`-route en of de zelfstandige DRA-chart naast `ClusterPolicy` samengaat met vGPU-nodes.
 - **Niet gevonden:** of containers en vGPU-VM's in Harvester één node of GPU kunnen delen, of MIG-slices voor containers werken op een node met het containerlabel, en in welk stadium de functie "bare-metal GPU workloads" van v1.9.0 zit. Zie [hoofdstuk 11](11-andere-routes-en-harvester.md#open-punten).
-- **Niet gevonden:** of Harvester op een bestaand RKE2-cluster kan, en wat Open-IOV doet op Hopper-GPU's.
+- **Niet gevonden:** of Harvester op een bestaand RKE2-cluster kan.
+- **Niet gevonden:** of Open-IOV op Hopper (H100, H200) werkt, of een server met meerdere GPU's er één aan `vgsp.ko` kan geven terwijl de hostdriver de rest houdt, en of KubeVirt de mdev-types van `vgsp.ko` kan gebruiken. Zie [hoofdstuk 11](11-andere-routes-en-harvester.md#open-iov-v10x).
+- **Tegenspraak:** nieuwsberichten en de README van Open-IOV zeggen dat het doorsturen van GPU-werk nog niet af is, de wiki zegt dat CUDA-uitvoering live is.
 - **Niet onderzocht:** HAMi met dynamische MIG, de GPU Fractioning Operator in een proef, en containers in een Kubernetes-gastcluster op vGPU-VM's.
 
 ## Volgende stappen
@@ -284,4 +295,4 @@ Mogelijk vervolgonderzoek: Kata Containers met GPU passthrough, waarbij JupyterH
 | 2026-12-14 | Toegevoegd: vGPU op MIG-slices naast alleen MIG op andere kaarten (hoofdstuk 9): het kan niet op één node, wel op twee soorten nodes. Bevindingen 34 t/m 37, twee voorbeelden, bronnen B70 en B71. Hoofdstuk 5 en 6 verwijzen ernaar. Het advies is niet veranderd. |
 | 2026-12-11 | Toegevoegd: KubeVirt met DRA (hoofdstuk 7): werking, MIG, wat er anders wordt, opzet, voor- en nadelen, vijf voorbeelden. Hoofdstuk 1 verwijst nu naar hoofdstuk 7. Het advies is niet veranderd: voor VM's met een deel van een GPU blijft MIG-backed vGPU de route; DRA geeft een hele GPU per VM. |
 | 2026-12-15 | Bron B43 vervangen door een vendor-neutrale bron (Intel) en B73 toegevoegd, in hoofdstuk 5 bij "Controleer of route A echt openstaat". De claim over AMD EPYC 9005 is vervallen: daarvoor is geen neutrale bron gevonden. De conclusie is niet veranderd. |
-| 2026-12-15 | Toegevoegd: andere routes om een GPU te delen (HAMi, Open-IOV, NVIDIA's open-source vGPU-werk, GPU Fractioning Operator) en Harvester (hoofdstuk 11). Bevindingen 43 t/m 54, bronnen B74 t/m B90, B2 opnieuw gelezen. De conclusie is niet veranderd: voor een VM met een deel van een GPU blijft NVIDIA vGPU de route, en containers en vGPU-VM's kunnen ook met Harvester alleen op aparte nodes. Hoofdstuk 10 verwijst ernaar. |
+| 2026-12-15 | Toegevoegd: andere routes om een GPU te delen (HAMi, Open-IOV, NVIDIA's open-source vGPU-werk, GPU Fractioning Operator) en Harvester (hoofdstuk 11). Bevindingen 43 t/m 61, bronnen B74 t/m B99, B2 opnieuw gelezen. Open-IOV is later die dag bijgewerkt na het lezen van de projectsite en wiki: de eerste beschrijving (alleen initialisatie bevestigd, op nieuwsberichten gebaseerd) is vervangen door de stand van het project zelf, met de tegenspraak erbij, en de vraag "MIG-slices voor containers en KubeVirt-VM's op één node" is erbij beantwoord. De conclusie is niet veranderd: voor een VM met een deel van een GPU blijft NVIDIA vGPU de route, en containers en vGPU-VM's kunnen ook met Harvester alleen op aparte nodes. Hoofdstuk 10 verwijst ernaar. |
