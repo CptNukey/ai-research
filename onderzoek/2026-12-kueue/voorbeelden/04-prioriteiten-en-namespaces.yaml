@@ -1,0 +1,32 @@
+# Kueue v0.21.1, API kueue.x-k8s.io/v1beta2.
+# Gevalideerd tegen de CRD's van v0.21.1 en Kubernetes 1.35 tot en met 1.37, NIET getest op een cluster.
+#
+# Prioriteiten voor Kueue en een team-namespace die Kueue beheert.
+# Vervang <team> door de naam van het team.
+
+# Een WorkloadPriorityClass werkt alleen voor Kueue en staat los van de PriorityClass
+# van de pod. De kube-scheduler ziet deze waarde dus niet.
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: WorkloadPriorityClass
+metadata:
+  name: notebook
+value: 1000
+description: "Interactief werk: een gebruiker zit te wachten."
+---
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: WorkloadPriorityClass
+metadata:
+  name: batch
+value: 100
+description: "Trainen en batchverwerking: mag verdrongen worden en opnieuw beginnen."
+---
+# Opt-in: Kueue beheert alleen namespaces met het label managed-by-kueue.
+# Dit label moet overeenkomen met `managedJobsNamespaceSelector` in 05-kueue-configuratie.yaml.
+# Het label `onderzoek` is nodig voor de ClusterQueue `onderzoek` uit 01-queues.yaml.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: onderzoek-<team>
+  labels:
+    managed-by-kueue: "true"
+    onderzoek: "true"

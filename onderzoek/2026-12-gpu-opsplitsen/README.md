@@ -115,7 +115,7 @@ De versies komen uit de `values.yaml` van v26.7.3 (**G** [B8]); het testimage ui
 - De DRA driver noemt GPU-toewijzing in zijn README "nog niet officieel ondersteund", terwijl de GPU Operator het sinds v26.7.0 aanbiedt. **G** [B14, B7] Dat spreekt elkaar tegen.
 - De bronnen spreken elkaar ook tegen over time-slicing op een MIG-slice via DRA. Zie [DRA](03-dra.md#tegenstrijdigheden).
 - Open: hoeveel geheugen onderzoekers nodig hebben, en of het aantal slices genoeg is voor het aantal gebruikers.
-- Niet uitgezocht: een wachtrij met Kueue als alle slices bezet zijn.
+- Een wachtrij met Kueue als alle slices bezet zijn: zie het [onderzoek naar Kueue](../2026-12-kueue/README.md).
 
 ## Volgende stappen
 
@@ -130,3 +130,4 @@ De versies komen uit de `values.yaml` van v26.7.3 (**G** [B8]); het testimage ui
 |---|---|
 | 2026-12-08 | Eerste versie. |
 | 2026-12-14 | Verwijzingen naar het KubeVirt-onderzoek aangevuld (vGPU op MIG-slices in release 8.4 en 9.1, hoofdstuk 6 en 7) en een korte samenvatting in [andere methodes](02-andere-methodes.md#3-vgpu). De conclusies zijn niet veranderd. |
+| 2026-12-15 | Verwijzingen naar het [Kueue-onderzoek](../2026-12-kueue/README.md) toegevoegd in dit overzicht en in [beheer](04-beheer.md). Geen conclusie gewijzigd. |

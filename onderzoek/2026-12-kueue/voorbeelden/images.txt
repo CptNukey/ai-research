@@ -1,0 +1,11 @@
+# Container-images voor Kueue v0.21.1. Kopieer ze naar je interne registry.
+# De naam registry.k8s.io/kueue/kueue is gedocumenteerd voor de release; dat de tag
+# v0.21.1 daar staat is afgeleid (voor v0.21.0 is de naam gecontroleerd in de manifesten)
+# en niet zelf gecontroleerd. Controleer dit voordat je kopieert.
+registry.k8s.io/kueue/kueue:v0.21.1
+
+# Alleen nodig bij KueueViz (enableKueueViz: true in de Helm-chart).
+# De tag volgt de appVersion van de chart; de namen volgen uit het packaging-script van
+# de chart. Niet zelf gecontroleerd.
+registry.k8s.io/kueue/kueueviz-backend:v0.21.1
+registry.k8s.io/kueue/kueueviz-frontend:v0.21.1

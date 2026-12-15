@@ -1,0 +1,35 @@
+# Kueue v0.21.1. Gevalideerd tegen Kubernetes 1.35 tot en met 1.37, NIET getest op een cluster.
+#
+# Een trainingsjob die via Kueue wacht tot er een GPU-slice vrij is.
+# Starten met `kubectl create -f 07-batchjob.yaml` (generateName werkt niet met apply).
+# Vervang <team> door de naam van het team.
+#
+# Kueue houdt de Job vast (spec.suspend) tot er quota is en start hem dan zelf.
+# Wordt de job verdrongen door een notebook, dan wordt hij gestopt en komt hij terug in
+# de wachtrij. Zorg dat het script tussentijds checkpoints schrijft en daarvandaan hervat.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  generateName: training-
+  namespace: onderzoek-<team>
+  labels:
+    kueue.x-k8s.io/queue-name: onderzoek
+    kueue.x-k8s.io/priority-class: batch
+spec:
+  suspend: true
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 86400
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+      - name: train
+        image: registry.example.internal/pytorch:<tag>
+        command: ["python", "/werk/train.py", "--hervat-vanaf-checkpoint"]
+        resources:
+          requests:
+            cpu: "8"
+            memory: 32Gi
+          limits:
+            memory: 32Gi
+            nvidia.com/mig-3g.71gb: 1

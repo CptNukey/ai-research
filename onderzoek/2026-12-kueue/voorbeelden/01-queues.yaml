@@ -1,0 +1,61 @@
+# Kueue v0.21.1, API kueue.x-k8s.io/v1beta2.
+# Gevalideerd tegen de CRD's van v0.21.1, NIET getest op een cluster.
+#
+# Eén gedeelde GPU-pool voor notebooks en batchjobs van alle onderzoeksteams.
+# Aantallen en profielnamen zijn voorbeelden: stem ze af op de MIG-indeling
+# die de GPU Operator echt aanmaakt (`kubectl describe node <node-naam>`,
+# onder Allocatable).
+#
+# Vervang <team> door de naam van het team.
+
+# De flavor koppelt quota aan nodes. Heb je één groep GPU-nodes, laat spec dan leeg.
+# Heb je meer groepen: zet hier `nodeLabels`; Kueue zet die dan als nodeSelector in de pods.
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: ResourceFlavor
+metadata:
+  name: gpu-server
+spec: {}
+---
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: ClusterQueue
+metadata:
+  name: onderzoek
+spec:
+  # Alleen namespaces met dit label mogen deze ClusterQueue gebruiken.
+  namespaceSelector:
+    matchLabels:
+      onderzoek: "true"
+  # Alleen nodig als je ClusterQueues wilt laten lenen en uitlenen (zie 02 en 03).
+  cohortName: gpu-server
+  # Standaard. Een wachtende grote aanvraag houdt kleinere aanvragen niet tegen.
+  queueingStrategy: BestEffortFIFO
+  # Een notebook (hoge prioriteit) mag een lopende batchjob (lage prioriteit) verdringen.
+  # Een verdrongen job wordt gestopt en komt terug in de wachtrij.
+  preemption:
+    withinClusterQueue: LowerPriority
+  resourceGroups:
+  - coveredResources:
+    - cpu
+    - memory
+    - nvidia.com/mig-1g.18gb
+    - nvidia.com/mig-3g.71gb
+    flavors:
+    - name: gpu-server
+      resources:
+      - name: cpu
+        nominalQuota: 64
+      - name: memory
+        nominalQuota: 512Gi
+      - name: nvidia.com/mig-1g.18gb
+        nominalQuota: 8
+      - name: nvidia.com/mig-3g.71gb
+        nominalQuota: 2
+---
+# Eén LocalQueue per team-namespace. Gebruikers verwijzen hier met een label naar.
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: LocalQueue
+metadata:
+  name: onderzoek
+  namespace: onderzoek-<team>
+spec:
+  clusterQueue: onderzoek
