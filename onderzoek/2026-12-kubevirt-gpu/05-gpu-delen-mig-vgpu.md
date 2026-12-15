@@ -81,7 +81,7 @@ flowchart TD
 | Formaten per node | per type een eigen resourcenaam (**A**) | in de praktijk één (**A** [B2]) |
 | Ondersteund door NVIDIA met KubeVirt | ja (**G** [B12]) | niet vermeld (**G** [B12]) |
 
-**Controleer of route A echt openstaat.** NVIDIA vGPU 20.0 ondersteunt Ubuntu 22.04 niet met een nieuwere HWE-kernel. **G** [B39] Nieuwe servers hebben die vaak juist nodig: één fabrikant eist voor 6th Gen Intel Xeon en AMD EPYC 9005 minimaal kernel 6.8. **G** [B43] Op zulke hardware valt route A dan af. **A**
+**Controleer of route A echt openstaat.** NVIDIA vGPU 20.0 ondersteunt Ubuntu 22.04 niet met een nieuwere HWE-kernel. **G** [B39] Nieuwe processors vragen om een nieuwere Ubuntu: Intel noemt voor Xeon 6 als minimum Ubuntu 24.04. **G** [B43] Die versie levert kernel 6.8 mee. **G** [B73] Intel noemt voor Xeon 6 alleen 24.04 en zegt niets over 22.04 met een nieuwere kernel; op zulke hardware valt route A dus waarschijnlijk af. **A** Voor AMD EPYC 9005 is geen vendor-neutrale bron gevonden die een minimum noemt; AMD's eigen overzicht liet zich met de ophaaltool niet betrouwbaar uitlezen. Vraag het na bij de leverancier van de hardware.
 
 ## Route A: kernel ouder dan 6.0
 
