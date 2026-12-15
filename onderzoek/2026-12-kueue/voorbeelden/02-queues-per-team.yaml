@@ -1,0 +1,93 @@
+# Kueue v0.21.1, API kueue.x-k8s.io/v1beta2.
+# Gevalideerd tegen de CRD's van v0.21.1, NIET getest op een cluster.
+#
+# ALTERNATIEF voor de ClusterQueue `onderzoek` in 01-queues.yaml (gebruik beide niet samen).
+# Elk team krijgt een eigen ClusterQueue met een gegarandeerd deel. Ongebruikte quota
+# mag een ander team in dezelfde cohort lenen, tot een grens. Wil het eigenaar-team
+# zijn quota terug, dan mag het de geleende workloads verdringen.
+#
+# De ResourceFlavor `gpu-server` komt uit 01-queues.yaml.
+
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: ClusterQueue
+metadata:
+  name: team-a
+spec:
+  namespaceSelector:
+    matchLabels:
+      team: team-a
+  cohortName: gpu-server
+  preemption:
+    # Terugpakken van eigen quota bij een ander team dat geleend heeft.
+    reclaimWithinCohort: Any
+    withinClusterQueue: LowerPriority
+  resourceGroups:
+  - coveredResources:
+    - cpu
+    - memory
+    - nvidia.com/mig-1g.18gb
+    - nvidia.com/mig-3g.71gb
+    flavors:
+    - name: gpu-server
+      resources:
+      - name: cpu
+        nominalQuota: 32
+      - name: memory
+        nominalQuota: 256Gi
+      - name: nvidia.com/mig-1g.18gb
+        nominalQuota: 4
+        # Mag maximaal 4 extra slices lenen van andere teams.
+        borrowingLimit: 4
+      - name: nvidia.com/mig-3g.71gb
+        nominalQuota: 1
+        borrowingLimit: 1
+---
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: ClusterQueue
+metadata:
+  name: team-b
+spec:
+  namespaceSelector:
+    matchLabels:
+      team: team-b
+  cohortName: gpu-server
+  preemption:
+    reclaimWithinCohort: Any
+    withinClusterQueue: LowerPriority
+  resourceGroups:
+  - coveredResources:
+    - cpu
+    - memory
+    - nvidia.com/mig-1g.18gb
+    - nvidia.com/mig-3g.71gb
+    flavors:
+    - name: gpu-server
+      resources:
+      - name: cpu
+        nominalQuota: 32
+      - name: memory
+        nominalQuota: 256Gi
+      - name: nvidia.com/mig-1g.18gb
+        nominalQuota: 4
+        borrowingLimit: 4
+        # Leent van de eigen 4 slices er hoogstens 2 uit; 2 blijven altijd voor team-b.
+        lendingLimit: 2
+      - name: nvidia.com/mig-3g.71gb
+        nominalQuota: 1
+        borrowingLimit: 1
+---
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: LocalQueue
+metadata:
+  name: team
+  namespace: onderzoek-team-a
+spec:
+  clusterQueue: team-a
+---
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: LocalQueue
+metadata:
+  name: team
+  namespace: onderzoek-team-b
+spec:
+  clusterQueue: team-b

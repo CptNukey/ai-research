@@ -1,0 +1,38 @@
+# Kubernetes 1.35 tot en met 1.37. Gevalideerd tegen de API-schema's, NIET getest op een cluster.
+#
+# Wat je zonder Kueue met standaardonderdelen van Kubernetes kunt doen.
+# Vervang <team> door de naam van het team.
+#
+# Let op het verschil in gedrag:
+# - Een ResourceQuota WEIGERT het aanmaken van een pod die over de grens gaat (de
+#   gebruiker krijgt een foutmelding); er komt geen wachtrij.
+# - Zonder ResourceQuota blijft een pod zonder vrije GPU-slice in Pending staan tot er
+#   plek is.
+# - Een PriorityClass laat de kube-scheduler pods met een lagere prioriteit verwijderen
+#   om een pod met een hogere prioriteit te plaatsen. Er is geen quota per team.
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: gpu-slices
+  namespace: onderzoek-<team>
+spec:
+  hard:
+    # Voor extended resources geldt alleen de voorvoegsel `requests.`
+    requests.nvidia.com/mig-1g.18gb: "4"
+    requests.nvidia.com/mig-3g.71gb: "1"
+---
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: notebook
+value: 1000
+preemptionPolicy: PreemptLowerPriority
+description: "Interactief werk."
+---
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: batch
+value: 100
+preemptionPolicy: Never
+description: "Batchwerk. Verdringt zelf niemand, kan wel verdrongen worden."

@@ -1,0 +1,86 @@
+# Kueue v0.21.1, API kueue.x-k8s.io/v1beta2.
+# Gevalideerd tegen de CRD's van v0.21.1 en Kubernetes 1.35 tot en met 1.37, NIET getest op een cluster.
+#
+# OPTIONEEL: vaste diensten (LLM-server, OCR-API) toch onder Kueue brengen, zodat
+# hun GPU-quota is vastgelegd en niemand die kan lenen.
+# De standaardkeuze uit het onderzoek is dat diensten BUITEN Kueue blijven
+# (zie 02-geschikt-voor-onze-setup.md, hoofdstuk 3). Gebruik dit alleen als je
+# de quota van diensten en onderzoek in één overzicht wilt.
+#
+# Vereist de ResourceFlavor `gpu-server` uit 01-queues.yaml en cohort `gpu-server`.
+
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: ClusterQueue
+metadata:
+  name: diensten
+spec:
+  namespaceSelector:
+    matchLabels:
+      kubernetes.io/metadata.name: diensten
+  cohortName: gpu-server
+  # Geen preemption ingesteld: een dienst verdringt niemand. Een andere ClusterQueue kan
+  # deze workloads alleen verdringen als de dienst meer gebruikt dan zijn eigen quota;
+  # dat gebeurt hier niet, omdat er niets geleend wordt.
+  resourceGroups:
+  - coveredResources:
+    - cpu
+    - memory
+    - nvidia.com/mig-3g.71gb
+    flavors:
+    - name: gpu-server
+      resources:
+      - name: cpu
+        nominalQuota: 16
+        lendingLimit: 0
+      - name: memory
+        nominalQuota: 128Gi
+        lendingLimit: 0
+      - name: nvidia.com/mig-3g.71gb
+        nominalQuota: 1
+        # Niets uitlenen: deze slice is voor de dienst, ook als hij even niet draait.
+        lendingLimit: 0
+---
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: LocalQueue
+metadata:
+  name: diensten
+  namespace: diensten
+spec:
+  clusterQueue: diensten
+---
+# Een Deployment wordt per pod toegelaten (elke pod is een eigen workload).
+# Hier is quota voor precies één GPU-slice. Daarom maxSurge 0 en maxUnavailable 1:
+# bij een uitrol is de dienst even weg. Wil je dat niet, geef de ClusterQueue dan
+# quota voor een extra slice en zet maxUnavailable op 0 en maxSurge op 1.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: model-server
+  namespace: diensten
+  labels:
+    kueue.x-k8s.io/queue-name: diensten
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 1
+      maxSurge: 0
+  selector:
+    matchLabels:
+      app: model-server
+  template:
+    metadata:
+      labels:
+        app: model-server
+    spec:
+      containers:
+      - name: server
+        image: registry.example.internal/llm-server:<tag>
+        resources:
+          requests:
+            cpu: "8"
+            memory: 64Gi
+          limits:
+            memory: 64Gi
+            nvidia.com/mig-3g.71gb: 1

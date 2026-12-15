@@ -1,0 +1,39 @@
+# Zero to JupyterHub 4.4.5 (KubeSpawner 7.1.0), Kueue v0.21.1.
+# Gevalideerd tegen het values-schema van de chart (aanvulling op de standaardwaarden),
+# NIET getest op een cluster en niet getest met een echte wachtrij.
+#
+# Notebook-pods van gebruikers krijgen een queue-label. Alleen pods met dit label
+# worden door Kueue vastgehouden; de pods van JupyterHub zelf niet.
+# Voorwaarde: de namespace van JupyterHub heeft het label managed-by-kueue=true en
+# er is daarin een LocalQueue `onderzoek` (zie 01-queues.yaml en 04-...yaml).
+# Maak in die namespace GEEN LocalQueue met de naam `default`: dan krijgt elke pod
+# een queue-label, ook de hub en de proxy.
+
+singleuser:
+  # Seconden die JupyterHub wacht tot de notebook-pod draait. Standaard 300.
+  # Een pod die op quota wacht, draait nog niet. Naar verwachting mislukt de start
+  # dan na deze tijd (afgeleid uit de code van KubeSpawner, niet getest).
+  startTimeout: 900
+  extraLabels:
+    kueue.x-k8s.io/queue-name: onderzoek
+    kueue.x-k8s.io/priority-class: notebook
+  cpu:
+    guarantee: 1
+    limit: 4
+  memory:
+    guarantee: 4G
+    limit: 16G
+  profileList:
+  - display_name: "Klein: 1 GPU-slice van 18 GB"
+    default: true
+    kubespawner_override:
+      extra_resource_limits:
+        nvidia.com/mig-1g.18gb: "1"
+  - display_name: "Groot: 1 GPU-slice van 71 GB"
+    kubespawner_override:
+      extra_resource_limits:
+        nvidia.com/mig-3g.71gb: "1"
+      cpu_guarantee: 4
+      cpu_limit: 8
+      mem_guarantee: 32G
+      mem_limit: 64G

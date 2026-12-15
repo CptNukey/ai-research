@@ -1,0 +1,47 @@
+# Kueue v0.21.1, Helm-chart 0.21.1.
+# Gecontroleerd tegen de veldnamen in de broncode (apis/config/v1beta2) en tegen de
+# structuur van de chart. NIET getest op een cluster.
+#
+# Helm-values voor de installatie. Met `structuredOverrides` vul je alleen aan wat
+# afwijkt van de standaard van de chart; de rest blijft standaard.
+#
+# Let op: bij Helm is de namespaceSelector van de Pod-webhook gelijk aan
+# `managedJobsNamespaceSelector`. De webhook heeft failurePolicy Fail zodra de
+# `pod`-integratie aan staat. Valt Kueue uit, dan kunnen er geen pods meer worden
+# aangemaakt in namespaces die onder die selector vallen. Houd de selector daarom
+# zo smal mogelijk en neem namespaces met vaste diensten er niet in op.
+
+controllerManager:
+  manager:
+    image:
+      # Eigen kopie van de image (zie images.txt). De publieke chart wijst naar
+      # registry.k8s.io/kueue/kueue; in een air-gapped omgeving vervang je dat.
+      repository: registry.example.internal/kueue/kueue
+      tag: v0.21.1
+
+managerConfig:
+  structuredOverrides:
+    integrations:
+      # Alleen wat we gebruiken. Een Deployment of StatefulSet werkt via de Pod-integratie.
+      frameworks:
+      - "batch/job"
+      - "pod"
+      - "deployment"
+    # Standaard false: pods en jobs zonder queue-label blijven buiten Kueue.
+    # Op true worden ze in beheerde namespaces vastgehouden totdat iemand een label zet.
+    # Zet dit NIET aan in een namespace met JupyterHub zelf (hub, proxy), die zouden
+    # dan ook geblokkeerd worden.
+    manageJobsWithoutQueueName: false
+    managedJobsNamespaceSelector:
+      matchLabels:
+        managed-by-kueue: "true"
+    # Kueue trekt de toelating in als de pods niet binnen deze tijd Ready zijn.
+    # Standaard 30 minuten (sinds v0.19 ook zonder deze regels actief). Een grote
+    # image of model kan langer duren: pas aan naar de werkelijke laadtijd.
+    waitForPodsReady:
+      timeout: 60m
+    resources:
+      # Standaard moet elke resource uit een pod in de ClusterQueue staan, anders wordt
+      # de workload niet toegelaten. Deze regel laat tijdelijke schijfruimte buiten beschouwing.
+      excludeResourcePrefixes:
+      - "ephemeral-storage"
