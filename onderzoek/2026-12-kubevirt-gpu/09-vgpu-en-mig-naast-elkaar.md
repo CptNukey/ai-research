@@ -18,6 +18,7 @@ Binnen één type kan de indeling wel per kaart verschillen: op een containernod
 | Eén server met 4 GPU's, VM-aanbod voorop | Alle kaarten vGPU op MIG-slices, per kaart een eigen indeling; ook inference in VM's | [Opties](#opties-op-één-server) |
 | Eén server met 4 GPU's, containers voorop | Alle kaarten MIG voor containers; geen VM's | [Opties](#opties-op-één-server) |
 | Eén server met 4 GPU's, beide nodig | DRA: 3 kaarten MIG voor containers, 1 kaart hele GPU voor een VM. Geen vGPU en Alpha | [Hoofdstuk 7](07-dra-met-kubevirt.md) |
+| Eén server met 4 GPU's, beide nodig, met vGPU | Een VM-laag: de server als vGPU-node en een VM met 3 GPU's in passthrough als containernode. Niet gevalideerd; alleen H200 NVL. | [Hoofdstuk 12](12-server-splitsen-met-kvm.md) |
 
 ## Waarom het niet per kaart kan
 
@@ -145,8 +146,9 @@ De versies komen uit `values.yaml` van de chart v26.7.3. **G** [B14] Het driver-
 | **DRA** ([hoofdstuk 7](07-dra-met-kubevirt.md)) | Containers met statische MIG-slices op de ene kaart, een VM met een hele GPU op de andere | Geen vGPU en geen deel van een GPU voor een VM; Alpha; `GPUCluster` in plaats van `ClusterPolicy` | G, A [B52, B54] |
 | **Wisselen per periode** met het label | Dag-VM's, nacht-inference | Elke wissel stopt werk en kan een herstart vragen. Niet aanbevolen. | A ([hoofdstuk 6](06-vgpu-met-mig-combineren.md#een-vm-aanbod-naast-inference)) |
 | **Zelf de host inrichten** met vGPU Manager en toch containers op andere kaarten | Niet gevonden bij NVIDIA; de operator ondersteunt het niet. Niet aanbevolen. | | Niet gevonden |
+| **De server splitsen:** host als vGPU-node, een VM met 3 GPU's in passthrough als containernode ([hoofdstuk 12](12-server-splitsen-met-kvm.md)) | Twee nodes op één server: MIG-slices voor containers en MIG-backed vGPU voor VM's | Alle onderdelen zijn gedocumenteerd, de combinatie niet; VM-laag en vaste verdeling; alleen kansrijk met H200 NVL zonder bruggen die de verdeling doorsnijden. **Niet getest.** | A [B100, B101, B102, B103] |
 
-**Niet onderzocht:** de server in twee worker-VM's splitsen, met de kaarten voor containers via passthrough in een VM en de vGPU Manager op de host. Dit kan misschien twee nodes op één server geven, maar niets in het onderzoek bevestigt dat het werkt.
+**Onderzocht in [hoofdstuk 12](12-server-splitsen-met-kvm.md) (16-12-2026):** de server in twee worker-VM's splitsen kan niet als de vGPU-node ook een VM wordt (geen nested virtualization bij vGPU). De omgekeerde indeling, met de vGPU Manager op de server en een VM met 3 GPU's in passthrough als containernode, is denkbaar maar niet door NVIDIA als geheel beschreven of gevalideerd, en **niet getest**.
 
 ## Wat het kost
 
@@ -159,4 +161,4 @@ Met twee soorten nodes heeft alleen de vGPU-node een licentieserver nodig, naast
 - **Niet gevonden:** of NVIDIA containers op een host met vGPU Manager ondersteunt.
 - **Niet geverifieerd:** dat de nummering van `devices` overeenkomt met de fysieke kaarten; controleer dit op de node.
 - **Niet getest:** alles in dit hoofdstuk. De voorbeelden zijn alleen op schema en sleutels gecontroleerd.
-- **Niet onderzocht:** de server in twee worker-VM's splitsen (zie boven).
+- **Niet gevonden:** een NVIDIA-bron voor de combinatie van passthrough en vGPU in één server met een containernode als VM. Zie [hoofdstuk 12](12-server-splitsen-met-kvm.md#open-punten).

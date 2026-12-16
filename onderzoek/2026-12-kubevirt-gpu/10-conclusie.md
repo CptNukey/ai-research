@@ -6,6 +6,8 @@ Toegevoegd op 2026-12-14. Vat hoofdstuk 1 t/m 9 samen. Dit hoofdstuk bevat geen 
 
 Aanvulling van 2026-12-15: [hoofdstuk 11](11-andere-routes-en-harvester.md) bekijkt andere routes om een GPU te delen (HAMi, Open-IOV, NVIDIA's open-source vGPU-werk, GPU Fractioning Operator) en Harvester. Geen daarvan verandert de conclusie hieronder: voor een VM met een deel van een GPU blijft NVIDIA vGPU de route, en containers en vGPU-VM's kunnen ook met Harvester alleen op aparte nodes.
 
+Aanvulling van 2026-12-16: [hoofdstuk 12](12-server-splitsen-met-kvm.md) onderzoekt of je één server met KVM in een containernode en een vGPU-node kunt splitsen. De conclusie hieronder blijft staan; nieuw is een niet-gevalideerde route op één server met een VM-laag (alleen met de vGPU Manager op de server en een VM met passthrough-GPU's als containernode; beide nodes als VM kan niet).
+
 ## Klopt de samenvatting?
 
 De vraag was: klopt het dat alleen KubeVirt met vGPU op MIG-slices overblijft, dat daarvoor de hele node in vGPU-modus moet, en dat op die node geen containers met een MIG-slice kunnen draaien? **Ja, met twee kanttekeningen.**
@@ -21,7 +23,7 @@ De vraag was: klopt het dat alleen KubeVirt met vGPU op MIG-slices overblijft, d
 ## Conclusie in het kort
 
 1. **Een VM met een deel van een GPU:** MIG-backed vGPU met KubeVirt en de device plugin, de hele node in `vm-vgpu`-modus. NVIDIA ondersteunt dit met KubeVirt op Ubuntu 22.04 met een kernel ouder dan 6.0, voor onder meer H200 NVL. **G** [B12, B11, B29]
-2. **Containers met MIG-slices** draaien op een andere node. Eén kaart met vGPU's en drie kaarten met alleen MIG kan dus alleen met twee servers: één voor VM's en één voor containers. **G** [B11, B51] **A**
+2. **Containers met MIG-slices** draaien op een andere node. Eén kaart met vGPU's en drie kaarten met alleen MIG kan gedocumenteerd dus alleen met twee servers: één voor VM's en één voor containers. Op één server is een VM-laag een niet-gevalideerde uitweg (hoofdstuk 12). **G** [B11, B51] **A**
 3. **DRA lost het niet op.** Met DRA krijgt een VM een hele GPU. Een MIG-slice of een vGPU naar een VM gaat niet via de NVIDIA-driver. **G** [B54, B52, B72]
 4. **Licentie:** vGPU vraagt NVIDIA AI Enterprise per GPU en een eigen licentieserver. Bij H200 NVL zit de licentie voor 5 jaar in de prijs van de kaart. **G** [B34, B66, B67, B69]
 5. **Eén server met vier kaarten:** je moet dan kiezen tussen alles VM's met vGPU, alles containers met MIG, of DRA met MIG voor containers en een hele GPU voor een VM (afgeleid uit de code, niet getest). **A** [B52, B54]
@@ -49,6 +51,7 @@ flowchart TD
 | 5 | **Twee soorten nodes in één cluster** | Een vGPU-node voor VM's met MIG-backed vGPU en een containernode met MIG-slices, met één `ClusterPolicy`. | Minimaal twee servers. Een licentie hoort bij de server waarin de GPU's zitten. NVIDIA noemt passthrough-nodes en vGPU-nodes in één cluster mogelijk, mits de versies voor beide kloppen. | B11, B12, B51, B67 |
 | 6 | **DRA op één server:** MIG-slices voor containers en een hele GPU voor een VM | Containers en VM's op dezelfde node, per GPU verdeeld. | Volgt uit de code, niet uit documentatie. Geen vGPU. `GPUCluster` in plaats van `ClusterPolicy`, beschreven voor een nieuwe installatie. Een race tussen een container-claim en een VM-claim op dezelfde GPU. **A** | B52, B54, B55, B51 |
 | 7 | **Containers met MIG-slices, geen VM's** | Een deel van een GPU voor onderzoekers zonder vGPU-licentie. | Gebruikers delen de kernel van de node. Zie het onderzoek [onderzoekswerkplek](../2026-12-onderzoekswerkplek/README.md) en [GPU opsplitsen](../2026-12-gpu-opsplitsen/README.md). | |
+| 8 | **Eén server splitsen met een VM-laag:** de server als vGPU-node, een VM met 3 GPU's in passthrough als containernode (MIG in de VM) | Twee nodes op één server: MIG-slices voor containers en MIG-backed vGPU voor VM's. Niet gevalideerd, niet getest. | Alleen de containernode kan een VM zijn; de vGPU-node niet (geen nested virtualization bij vGPU). Een GPU is vGPU of passthrough, niet beide. Gebrugde NVLink-kaarten naar dezelfde VM; HGX niet aan te raden. Zie [hoofdstuk 12](12-server-splitsen-met-kvm.md). **A** | B100, B101, B102, B103, B104, B105, B11 |
 
 ## Wat niet kan, en waarom
 
@@ -73,7 +76,7 @@ flowchart TD
 De wens: één kaart met vGPU's op MIG-slices en drie kaarten met alleen MIG-slices, zonder vGPU.
 
 - **Met twee servers** (een met 1 GPU, een met 3) werkt het: de ene wordt vGPU-node, de andere containernode. Opzet, configuratie en voorbeeldbestanden: [hoofdstuk 9](09-vgpu-en-mig-naast-elkaar.md). Niet getest.
-- **Met één server met 4 kaarten** kies je één type voor de hele node (mogelijkheid 1, 2 of 7), of probeer je DRA met een hele GPU voor de VM (mogelijkheid 6, zonder vGPU). Nummers verwijzen naar de tabel [Wat kan](#wat-kan).
+- **Met één server met 4 kaarten** kies je één type voor de hele node (mogelijkheid 1, 2 of 7), of probeer je DRA met een hele GPU voor de VM (mogelijkheid 6, zonder vGPU), of een VM-laag met een containernode als VM (mogelijkheid 8, niet gevalideerd). Nummers verwijzen naar de tabel [Wat kan](#wat-kan).
 - **Kosten:** geen aparte prijs voor vGPU op MIG-slices; de AI Enterprise-licentie per GPU. Zie [hoofdstuk 8](08-kosten-vgpu-op-mig.md).
 
 ## Wat nog open staat
@@ -122,5 +125,11 @@ De wens: één kaart met vGPU's op MIG-slices en drie kaarten met alleen MIG-sli
 | B69 | NVIDIA Delegated License Service 4.0.0: user guide | https://docs.nvidia.com/license-system/dls/4.0.0/nvidia-dls-user-guide/index.html | 2026-12-14 (alleen de eerste 100.000 van 701.685 tekens, via de ophaaltool; gepubliceerd 19-10-2026) | Licentieserver (DLS 4.0.0): vormen, minimale VM, offline gebruik |
 | B70 | NVIDIA GPU Operator 1.11.0: Running KubeVirt VMs with the GPU Operator | https://docs.nvidia.com/datacenter/cloud-native/gpu-operator/1.11.0/gpu-operator-kubevirt.html | 2026-12-14 (alleen fragment via zoekresultaat; oude versie, technische preview) | GPU Operator 1.11.0 (oude technische preview): geen combinatie van workloadtypen; achteraf aanzetten niet ondersteund |
 | B72 | NVIDIA DRA driver (documentatie): MIG-devices toewijzen | https://dra-driver-nvidia-gpu.sigs.k8s.io/docs/guides/gpu-allocation/mig/ | 2026-12-14 (samenvatting door de ophaaltool van een opgeslagen kopie; pagina voor driver v0.5.1, laatst gewijzigd 29-06-2026) | MIG-gids van de DRA-driver: slices voor containers, `DynamicMIG` en `PassthroughSupport` sluiten elkaar uit |
+| B100 | NVIDIA MIG user guide: Supported Configurations | https://docs.nvidia.com/datacenter/tesla/mig-user-guide/latest/supported-configurations.html | 2026-12-15 (zoekresultaat); 2026-12-16 (samenvatting door de ophaaltool van een opgeslagen kopie van 27-10-2026) | Drie ondersteunde configuraties: bare metal (met containers en Kubernetes), GPU passthrough naar Linux-gasten op ondersteunde hypervisors, vGPU; de pagina noemt geen hypervisors |
+| B101 | NVIDIA MIG user guide (release 620): Virtualization | https://docs.nvidia.com/datacenter/tesla/mig-user-guide/620/virtualization.html | 2026-12-15 (zoekresultaat); 2026-12-16 (samenvatting door de ophaaltool) | In een Linux-gast met passthrough gelden dezelfde werkwijze, tools en MIG-profielen als op bare metal; de pagina zegt niets over waar MIG-modus aan moet, GPU-reset of beperkingen |
+| B102 | NVIDIA vGPU user guide (latest): Using GPU Pass-Through | https://docs.nvidia.com/vgpu/latest/grid-vgpu-user-guide/using-gpu-pass-through.html | 2026-12-15 (samenvatting door de ophaaltool van een opgeslagen kopie van 21-10-2026; versie van "latest" niet vastgesteld) | Beperkingen van passthrough naast vGPU; stappen om op KVM een GPU van de nvidia-module naar vfio-pci te zetten en met `virsh` aan een VM te geven |
+| B103 | NVIDIA vGPU user guide 20.0: Using GPU Pass-Through | https://docs.nvidia.com/vgpu/20.0/grid-vgpu-user-guide/using-gpu-pass-through.html | 2026-12-15 (alleen fragment via zoekresultaat) | De zin dat passthrough naast NVIDIA vGPU in één serverplatform kan, met beperkingen |
+| B104 | NVIDIA vGPU release notes voor generic Linux KVM (latest): Known Product Limitations | https://docs.nvidia.com/vgpu/latest/grid-vgpu-release-notes-generic-linux-kvm/known-product-limitations.html | 2026-12-15 (samenvatting door de ophaaltool; fragmenten van de pagina's voor release 20.0 en 21.0 uit zoekresultaten) | Nested virtualization wordt in het algemeen niet ondersteund bij vGPU; geen uitzonderingen genoemd; geen vermelding van passthrough-GPU's met nested virtualization |
+| B105 | NVIDIA vGPU R595 release notes voor Ubuntu: Known Product Limitations | https://docs.nvidia.com/vgpu/latest/grid-vgpu-release-notes-ubuntu/known-product-limitations.html | 2026-12-16 (samenvatting door de ophaaltool van een opgeslagen kopie van 11-10-2026) | Dezelfde uitspraak over nested virtualization voor het Ubuntu-platform; voorbeelden zijn Hyper-V in een Windows-gast |
 
 Alle bronnen met de volledige aantekeningen staan in [bronnen.md](bronnen.md). Staat bij een bron "samenvatting door de ophaaltool" of "alleen fragment", dan is niet de hele pagina zelf gelezen.
