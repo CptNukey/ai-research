@@ -41,6 +41,8 @@ print(torch.cuda.get_device_properties(0).total_memory / 2**30, "GiB")  # groott
 
 Regel: **uitproberen in een notebook, echt trainen als Job.** **A**
 
+**Let op (2026-12-16):** dit veronderstelt dat onderzoekers Jobs kunnen indienen. De eigenaar meldt dat `kubectl` voor de meeste onderzoekers te complex is. Voor deze opzet blijft langlopend werk daarom voorlopig in het notebook, op een eigen profiel; zie het [onderzoek naar Kueue](../2026-12-kueue/02-geschikt-voor-onze-setup.md#23-per-soort-werk) voor de routes.
+
 ## Een trainingsjob met wachtrij
 
 Kueue houdt een Job vast totdat er quota vrij is. Het beheert onder meer gewone Kubernetes Jobs. **G** [B13] Zonder wachtrij blijven pods wachten zonder volgorde of eerlijke verdeling. **A**
@@ -77,7 +79,7 @@ Een volume claim hoort bij één namespace. **G** [B24] De Job in de teamnamespa
 | Code uit een interne Git-server | Zodra er meer dan een paar scripts zijn |
 | Gedeelde opslag (NFS) of S3-opslag voor data en resultaten | Als notebook en Job bij dezelfde bestanden moeten |
 
-De onderzoeker heeft voor deze route `kubectl` met eigen aanmelding nodig vanaf een werkplek die de API-server mag bereiken. **A** Kan dat niet, dan blijft trainen in een notebook over, met een ruimere `cull.maxAge`.
+De onderzoeker heeft voor deze route `kubectl` met eigen aanmelding nodig vanaf een werkplek die de API-server mag bereiken. **A** Kan dat niet, dan blijft trainen in een notebook over, met een ruimere `cull.maxAge`. De eigenaar meldt (2026-12-15) dat `kubectl` voor de meeste onderzoekers te complex is; voor hen is dat dus de route.
 
 ## Een neuraal netwerk trainen en toepassen
 

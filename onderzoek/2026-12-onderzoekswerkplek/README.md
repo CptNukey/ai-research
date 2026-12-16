@@ -1,7 +1,7 @@
 # Alternatieven voor KubeVirt: een werkplek met een GPU-slice voor onderzoekers
 
 **Status:** afgerond
-**Laatst bijgewerkt:** 2026-12-08
+**Laatst bijgewerkt:** 2026-12-16
 **Versies:** Zero to JupyterHub 4.4.5, Kueue 0.21.0, PyTorch 2.14.1, NVIDIA GPU Operator v26.7.3, Coder 2.40.0, Kubeflow Notebooks 2.0.0, Onyxia 12.1.1, Eclipse Che 7.125.0
 
 Markering: **G** = gedocumenteerd (documentatie of broncode), **A** = afgeleid (eigen conclusie), **T** = getest op 2026-12-08 in een Linux-omgeving **zonder cluster en zonder GPU**. `[Bn]` verwijst naar [bronnen.md](bronnen.md).
@@ -19,7 +19,7 @@ Welke alternatieven voor KubeVirt zijn er om onderzoekers op een Kubernetes-clus
 | Waarvoor | Oplossing |
 |---|---|
 | Interactief werken (code, uitproberen, kleine modellen) | JupyterHub, met per profiel een MIG-slice |
-| Langere trainingen | Een Kubernetes Job in een namespace per team, met Kueue als wachtrij |
+| Langere trainingen | Voorlopig in het notebook, op een eigen profiel met een eigen slice. Een Kubernetes Job met Kueue als wachtrij past zodra onderzoekers Jobs kunnen indienen; dat kan nu niet, want `kubectl` is voor de meeste onderzoekers te complex ([antwoorden van de eigenaar](#antwoorden-van-de-eigenaar)) |
 | Software | Eén zelfgebouwd image met PyTorch, voor notebooks én jobs |
 | Extra pakketten, modellen, data | Een interne pakketindex en eigen opslag |
 
@@ -30,14 +30,24 @@ Doe dit in deze volgorde:
 1. Controleer of een pod bij GPU's kan die niet zijn toegewezen. Zie [afscherming](04-afscherming.md).
 2. Bouw het [image](voorbeelden/Dockerfile) en zet de [pakketten en modellen](03-airgapped.md) over.
 3. Voeg de [JupyterHub-instellingen](voorbeelden/jupyterhub-values.yaml) toe en probeer het met een paar onderzoekers.
-4. Voeg [jobs met een wachtrij](02-trainen-en-gebruiken.md) toe zodra trainingen langer duren dan een werksessie.
+4. Voeg [jobs met een wachtrij](02-trainen-en-gebruiken.md) toe zodra onderzoekers Jobs kunnen indienen en trainingen vaak moeten wachten. Tot dan blijft langlopend werk in het notebook, zie het [onderzoek naar Kueue](../2026-12-kueue/02-geschikt-voor-onze-setup.md#23-per-soort-werk).
+
+## Antwoorden van de eigenaar
+
+De eigenaar beantwoordde op 2026-12-15 de beslispunten uit [Volgende stappen](#volgende-stappen) en gaf de opzet door: één GPU-server met vier GPU's die met MIG in slices zijn verdeeld, zeven gebruikers die niet allemaal tegelijk actief zijn, en enkele langlopende processen in notebooks.
+
+- **Gedeelde kernel:** voor nu acceptabel.
+- **Jobs met `kubectl`:** te complex voor de meeste onderzoekers. De route met een Job per training, ingediend met `kubectl`, werkt voor hen dus niet. Langlopend werk blijft voorlopig in het notebook; het [onderzoek naar Kueue](../2026-12-kueue/README.md) werkt de routes uit (eigen profiel in het notebook, of een Job vanuit het notebook met de Python-client).
+- **Voorbeeldindeling** (drie slices voor notebooks, één voor jobs): past als de echte slices overeenkomen. Welke slices de GPU-server heeft, bepaalt dus of de indeling klopt.
+
+Deze antwoorden zijn door de eigenaar opgegeven, niet nagegaan in een bron.
 
 ## De alternatieven naast elkaar
 
 | Alternatief | Wat de onderzoeker krijgt | GPU-slice | Air-gapped | Oordeel |
 |---|---|---|---|---|
 | **JupyterHub** | notebooks en terminal in de browser | ja, per profiel (**T**) | ja (**A**) | **Aanbevolen** |
-| **Jobs + Kueue** | training die doorloopt zonder browser | ja (**A**) | ja (**A**) | **Aanbevolen**, naast JupyterHub |
+| **Jobs + Kueue** | training die doorloopt zonder browser | ja (**A**) | ja (**A**) | Past technisch, maar nu niet bruikbaar: onderzoekers dienen geen Jobs in met `kubectl` ([antwoorden van de eigenaar](#antwoorden-van-de-eigenaar)). Volgens het Kueue-onderzoek is Kueue bij vier GPU's en zeven gebruikers ook nog niet nodig |
 | Coder | volledige ontwikkelomgeving: VS Code, SSH | via een template (**A**) | ja (**G** [B3]) | Optie als notebooks te beperkt zijn; auditlog en quota zijn betaald (**G** [B5]) |
 | Onyxia | selfservice-catalogus met Jupyter, RStudio, VS Code | met MIG pas na een eigen chart (**A** [B8]) | deels nagegaan | Interessant, meer werk |
 | Eclipse Che | IDE-werkruimtes in de browser | via devfile-overrides (**G** [B10]) | ja (**G** [B9]) | Niet: gericht op softwareontwikkeling (**A**) |
@@ -68,6 +78,8 @@ flowchart LR
     S -- overzetten --> P
     S -- overzetten --> D
 ```
+
+De route met `kubectl` en de Kueue-wachtrij in het diagram is de route die voor de meeste onderzoekers nu niet werkt.
 
 ## Scope en aannames
 
@@ -122,6 +134,10 @@ Niet getest: het image bouwen, GPU's en MIG, netwerkbeleid, de wachtrij en recht
 ## Volgende stappen
 
 1. De GPU-toegangstest uit [afscherming](04-afscherming.md) uitvoeren.
-2. Beslissen: is de gedeelde kernel acceptabel voor de data waarmee onderzoekers werken?
+2. ~~Beslissen: is de gedeelde kernel acceptabel voor de data waarmee onderzoekers werken?~~ Beantwoord door de eigenaar op 2026-12-15: voor nu acceptabel.
 3. Een proef met twee onderzoekers: image, JupyterHub-profielen, `train.py` op een slice.
-4. Daarna pas Kueue en teamnamespaces.
+4. Daarna pas Kueue en teamnamespaces. Volgens het [onderzoek naar Kueue](../2026-12-kueue/README.md) is Kueue bij vier GPU's en zeven gebruikers nog niet nodig, en dienen onderzoekers geen Jobs in met `kubectl`.
+
+## Wijzigingen
+
+- 2026-12-16: antwoorden van de eigenaar op de beslispunten verwerkt (zie [Antwoorden van de eigenaar](#antwoorden-van-de-eigenaar)). Wat veranderde: "Jobs + Kueue" is niet langer "aanbevolen naast JupyterHub" voor deze opzet, omdat `kubectl` voor de meeste onderzoekers te complex is; langlopend werk blijft voorlopig in het notebook. De conclusie over JupyterHub als basis, de scheiding tussen notebooks en jobs en de risico's is niet veranderd.
