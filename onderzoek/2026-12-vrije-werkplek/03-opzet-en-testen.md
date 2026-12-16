@@ -14,7 +14,7 @@ flowchart TB
     subgraph GPU["GPU-node met MIG-slices"]
         V["vLLM en andere modelservers"]
         J["JupyterHub-pods met GPU-slice, zonder root"]
-        C["Coder-werkplekken met GPU-slice, zonder root"]
+        C["Coder-werkplekken met GPU-slice, zonder root (alleen als Coder later wordt gekozen)"]
     end
     subgraph VM["Aparte GPU-node"]
         K["KubeVirt-VM's met hele GPU of vGPU"]
@@ -30,7 +30,7 @@ flowchart TB
 | 1 | Interne pakketindex voor pip en conda; terminal; eventueel desktop | zie [air-gapped](../2026-12-onderzoekswerkplek/03-airgapped.md) | 1 |
 | 2 | Tests T1 en T2 | testnamespace | bepaalt of root veilig kan |
 | 3 | Profiel met `sudo`, zonder GPU ([voorbeeld 1](voorbeelden/01-jupyterhub-vrij-profiel.yaml)) | T1 geslaagd; besluit over `baseline` | 2 |
-| 4 | Coder in een eigen namespace ([voorbeeld 4](voorbeelden/04-coder-template-gpu.tf) en [5](voorbeelden/05-namespace-vrije-werkplekken.yaml)) | stap 1 volstaat niet; wildcard-DNS en certificaat; externe database | 1, 2 |
+| 4 | Coder in een eigen namespace ([voorbeeld 4](voorbeelden/04-coder-template-gpu.tf) en [5](voorbeelden/05-namespace-vrije-werkplekken.yaml)). **Niet gekozen** (de eigenaar vindt het te complex); alleen als het later toch nodig is | stap 1 volstaat niet; wildcard-DNS en certificaat; externe database | 1, 2 |
 | 5 | Docker in de werkplek (Sysbox) | de vraag blijft; testnode | 3 |
 | 6 | VM's op een aparte GPU-node | zie [onderzoek KubeVirt](../2026-12-kubevirt-gpu/10-conclusie.md) | 4 |
 
@@ -106,6 +106,8 @@ touch ~/proef-vrij && ls -ln ~/proef-vrij
 
 ### T5 en T6: Coder
 
+Deze tests zijn alleen nodig als Coder later toch wordt gekozen; de eigenaar vindt Coder te complex voor de meeste onderzoekers (2026-12-15).
+
 1. Bouw het Coder-image met de providers erin of zet een Terraform-mirror neer, volgens de [handleiding voor air-gapped installaties](https://github.com/coder/coder/blob/v2.40.1/docs/install/prepare/airgap.md) **G** [B12]. Installeer de chart `coder-v2/coder` met een externe PostgreSQL.
 2. Maak de namespace en quota uit [voorbeeld 5](voorbeelden/05-namespace-vrije-werkplekken.yaml) en voeg [voorbeeld 4](voorbeelden/04-coder-template-gpu.tf) toe als template.
 3. Maak een werkplek zonder GPU en een met "GPU klein". Controleer in de laatste `nvidia-smi -L`.
@@ -131,5 +133,5 @@ kubectl apply -f sysbox-install.yaml
 | T1 slaagt, T2 slaagt | Root-werkplekken kunnen ook met een GPU-slice, na besluit van de eigenaar |
 | T1 slaagt, T2 faalt | Root alleen zonder GPU; GPU-werkplekken zonder root; bouwen zonder GPU, draaien met GPU |
 | T1 faalt | Root-werkplekken zonder user namespace zijn echte root op de node: alleen op een node zonder GPU en data van anderen, of niet doen. Zoek de oorzaak (kernel, runtime, NFS) |
-| T5 en T6 slagen | Coder kan als tweede stap |
+| T5 en T6 slagen | Coder kan, als de eigenaar het later toch wil |
 | T7 slaagt | Docker in de werkplek kan op een aparte node; met GPU pas als de slice in de pod zichtbaar is |

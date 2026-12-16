@@ -24,6 +24,8 @@ Markering: **G** = gedocumenteerd (documentatie of broncode), **A** = afgeleid (
 
 ## 2. Coder
 
+**Oordeel van de eigenaar (2026-12-15):** te complex voor de meeste onderzoekers. Coder staat daarom niet in het aanbevolen pad. De bevindingen hieronder blijven staan voor het geval de vraag naar SSH of een IDE op de eigen pc blijft.
+
 Coder (v2.40.1) maakt werkplekken uit Terraform-templates. De voorbeeldtemplate voor Kubernetes maakt een Deployment met één pod en een volume claim voor de home-map; de pod draait als gebruiker 1000 zonder root. **G** [B12] Voor onderzoekers betekent dat: een werkplek in de browser, met SSH en een IDE op de eigen pc, zonder `kubectl`. Coder maakt de pods, niet de onderzoeker.
 
 **GPU-slice.** De template zet de resource (`nvidia.com/mig-…`) in de limieten van de pod, precies zoals de JupyterHub-profielen ([voorbeeld 4](voorbeelden/04-coder-template-gpu.tf), niet getest, alleen de syntaxis is gecontroleerd **T**). In de documentatie van Coder staat geen pagina over GPU's op Kubernetes. **Niet gevonden.**
@@ -47,7 +49,7 @@ Coder (v2.40.1) maakt werkplekken uit Terraform-templates. De voorbeeldtemplate 
 
 **User namespaces vanuit een template.** De Terraform-provider voor Kubernetes (v3.6.0) heeft geen veld `host_users` in het pod-schema. **G** [B14] Om `hostUsers: false` te zetten is dus een ander resourcetype nodig (bijvoorbeeld `kubernetes_manifest`), of een versie van de provider die het veld wel kent. Niet onderzocht.
 
-**Oordeel:** de beste kandidaat als onderzoekers SSH, een IDE op de eigen pc of meerdere werkplekken willen. Het is een extra component met eigen database en Terraform-keten. Voor een klein aantal onderzoekers is dat pas de moeite als stap 1 niet volstaat. **A**
+**Oordeel:** de beste kandidaat als onderzoekers SSH, een IDE op de eigen pc of meerdere werkplekken willen. Het is een extra component met eigen database en Terraform-keten. Voor een klein aantal onderzoekers is dat pas de moeite als stap 1 niet volstaat. **A** Niet gekozen: de eigenaar vindt Coder te complex voor de meeste onderzoekers (2026-12-15).
 
 ## 3. Pods met user namespaces
 
