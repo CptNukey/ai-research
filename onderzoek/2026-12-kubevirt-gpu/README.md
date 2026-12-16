@@ -1,8 +1,8 @@
 # KubeVirt met NVIDIA H200: dichtgezette GPU-VM's voor onderzoekers
 
 **Status:** afgerond (bureauonderzoek, niet getest op hardware)
-**Laatst bijgewerkt:** 2026-12-15
-**Versies:** KubeVirt v1.10.0 · CDI v1.67.0 · NVIDIA GPU Operator v26.7.3 · vGPU Device Manager v0.5.2 · NVIDIA AI Enterprise 8.x/9.x (documentatie) · NVIDIA DRA driver v0.5.1 · MIG Manager (mig-parted) v0.15.2 · Kubernetes 1.35–1.37 · HAMi v2.11.1 · Harvester (SUSE Virtualization) v1.9.0 (hoofdstuk 11)
+**Laatst bijgewerkt:** 2026-12-16
+**Versies:** KubeVirt v1.10.0 · CDI v1.67.0 · NVIDIA GPU Operator v26.7.3 · vGPU Device Manager v0.5.2 · NVIDIA AI Enterprise 8.x/9.x (documentatie) · NVIDIA DRA driver v0.5.1 · MIG Manager (mig-parted) v0.15.2 · Kubernetes 1.35–1.37 · HAMi v2.11.1 · Harvester (SUSE Virtualization) v1.9.0 (hoofdstuk 11) · NVIDIA vGPU-software 20.x/21.0 en Fabric Manager (documentatie, hoofdstuk 12)
 
 ## Vraag
 
@@ -30,6 +30,8 @@ Vervolgvraag (15-12-2026, tweede): biedt Harvester een oplossing om containers e
 
 Vervolgvraag (15-12-2026, derde): maakt Open-IOV het mogelijk om MIG-slices met containers aan te bieden en KubeVirt-VM's op één node?
 
+Vervolgvraag (16-12-2026): kun je op de server KVM installeren en twee nodes maken, één voor containers met MIG-slices op drie GPU's en één voor KubeVirt met vGPU's op één GPU? Kan dat met KVM?
+
 ## Antwoord en advies
 
 **Ja. Een VM hoeft geen hele GPU te krijgen: met NVIDIA vGPU kan elke VM een MIG-slice krijgen, tot 7 VM's per H200.** Gewone PCI passthrough kan alleen hele GPU's geven. Uitwerking: [05-gpu-delen-mig-vgpu.md](05-gpu-delen-mig-vgpu.md).
@@ -49,6 +51,8 @@ Vervolgvraag (15-12-2026, derde): maakt Open-IOV het mogelijk om MIG-slices met 
 **Vervolg (14-12-2026, conclusie): dat klopt, met twee kanttekeningen.** vGPU is de enige manier om een GPU over VM's te delen, maar er zijn twee soorten: MIG-backed (aanbevolen) en time-sliced. Op een node in vGPU-modus draaien ook geen containers met een hele GPU. Wat wel en niet kan, met de reden en de bronnen: [10-conclusie.md](10-conclusie.md).
 
 **Vervolg (15-12-2026, andere routes en Harvester): voor een VM met een deel van een GPU blijft NVIDIA vGPU de enige bruikbare route; HAMi en NVIDIA's GPU Fractioning Operator werken alleen voor containers, Open-IOV (v1.0.x) draait volgens eigen opgave op Turing en Blackwell GB10 maar niet op Hopper, en NVIDIA's open-source vGPU-manager voor Nova is nog in ontwikkeling.** Open-IOV maakt "MIG-slices voor containers én KubeVirt-VM's op één node" nu niet mogelijk: het claimt de GPU exclusief, noemt MIG alleen als plan en heeft geen Kubernetes- of KubeVirt-integratie. Harvester v1.9.0 kan containers met GPU en vGPU-VM's in één cluster draaien, maar per node, met een label. Dat lost "op dezelfde node" niet op. Het advies is niet veranderd. Uitwerking, met wat niet gevonden is: [11-andere-routes-en-harvester.md](11-andere-routes-en-harvester.md). Niet getest.
+
+**Vervolg (16-12-2026, server splitsen met KVM): het kan alleen als de server zelf de vGPU-node blijft en alleen de containernode een VM met 3 GPU's in passthrough wordt. Beide nodes als VM kan niet.** NVIDIA ondersteunt bij vGPU geen nested virtualization en gaat voor KubeVirt met GPU's uit van bare metal. Passthrough naast vGPU in één server mag met beperkingen (een GPU is het ene of het andere), en in een passthrough-VM werkt MIG zoals op bare metal. Of de combinatie als geheel werkt, is nergens beschreven of getest. Kansrijk alleen met H200 NVL zonder NVLink-bruggen die de 3+1-verdeling doorsnijden; met een HGX-bord zou ik het niet proberen. Het advies is niet veranderd. Uitwerking: [12-server-splitsen-met-kvm.md](12-server-splitsen-met-kvm.md). Niet getest.
 
 Of het past, hangt af van drie dingen:
 
@@ -191,6 +195,21 @@ Markering: **G** = gedocumenteerd, **A** = afgeleid (eigen conclusie). `[Bn]` ve
 | 59 | Kubernetes, KubeVirt, containers en device plugin worden nergens in de Open-IOV-documentatie genoemd; gebruik van de mdev-types door KubeVirt is niet beschreven | G | B91, B92, B93, B95, B97, B98 |
 | 60 | Open-IOV hangt af van interne NVIDIA-interfaces die niet gegarandeerd stabiel zijn; gevalideerd op driver 570.144 (TU104) en 580.178.04 en 580.196.07 (GB10) | G | B99 |
 | 61 | Open-IOV maakt "MIG-slices voor containers en KubeVirt-VM's op één node" nu niet mogelijk; een verdeling per GPU is denkbaar maar nergens beschreven of getest | A | B94, B96, B98 |
+| 62 | Passthrough naar Linux-gasten op ondersteunde hypervisors is een ondersteunde MIG-configuratie; in zo'n gast gelden dezelfde werkwijze, tools en MIG-profielen als op bare metal | G | B100, B101 |
+| 63 | De GPU Operator is gevalideerd voor VM's met passthrough en voor VM's met vGPU; de pagina noemt geen hypervisor | G | B12 |
+| 64 | De GPU Operator-documentatie voor KubeVirt neemt aan dat nodes die GPU-VM's draaien bare metal zijn, en zegt niets over nested virtualization | G | B11 |
+| 65 | NVIDIA vGPU ondersteunt in het algemeen geen nested virtualization (een hypervisor in een gast-VM); er worden geen uitzonderingen genoemd; zo staat het in de release notes voor generic Linux KVM en voor Ubuntu | G | B104, B105 |
+| 66 | Een vGPU-node als VM (KubeVirt in een VM) valt daarom buiten wat NVIDIA beschrijft en ondersteunt | A | B11, B104, B105 |
+| 67 | Passthrough kan in één server naast vGPU, met beperkingen: een GPU is vGPU of passthrough, een VM niet beide, een passthrough-GPU is alleen vanuit de VM te monitoren, VT-d/IOMMU en SR-IOV staan aan in de BIOS, en via NVLink verbonden GPU's gaan naar dezelfde VM | G | B15, B102, B103 |
+| 68 | Op KVM met de vGPU Manager op de host zet je een GPU van de nvidia-module naar vfio-pci (unbind-lock, unbind, driver_override, bind) en geef je hem met een `hostdev` aan een libvirt-VM | G | B102 |
+| 69 | Ubuntu en RHEL (met KVM) zijn in de AI Enterprise-matrix van release 8.2 hypervisors voor vGPU for Compute, alleen single-node; de matrix koppelt geen GPU-model aan een hypervisor | G | B108 |
+| 70 | Release 7.8 van de matrix sluit HGX-platforms met KVM uit voor vGPU for Compute; HGX B300 op Linux KVM is later toegevoegd (release 8.0 of 8.1); voor HGX H200 noemt release 8.2 het platform zonder hypervisor | G | B106, B107, B108 |
+| 71 | Fabric Manager kent volledige passthrough, shared NVSwitch en vGPU; de standaardpartities voor HGX zijn 8, 4, 2 en 1 GPU's (ook voor H200); een partitie van 3 GPU's staat niet in de standaardtabellen | G | B18 |
+| 72 | De gelezen delen van de Fabric Manager-gids zeggen niet of shared-NVSwitch-passthrough en vGPU op hetzelfde HGX-bord samen kunnen | G | B18 |
+| 73 | Bij passthrough wordt het VM-geheugen volledig gereserveerd (NVIDIA's voorbeeld, alleen fragment gelezen) | G | B109 |
+| 74 | Een forumvraag met vier A100 PCIe (twee in passthrough, twee voor MIG/vGPU) op Ubuntu 22.04 met KVM meldt dat de bindinstellingen niet werkten; het enige antwoord bevestigt niets en er staat geen oplossing | G | B110 |
+| 75 | Een server als vGPU-node met een VM met 3 GPU's in passthrough als containernode kan twee Kubernetes-nodes opleveren, zodat de regel "één type per node" niet raakt; niet gevalideerd | A | B11, B12, B100, B101, B102 |
+| 76 | Bij H200 NVL in NVLink-bruggen in paren snijdt een 3+1-verdeling een brug door; 2+2 niet | A | B15, B102 |
 
 ## Hoofdstukken
 
@@ -207,6 +226,7 @@ Markering: **G** = gedocumenteerd, **A** = afgeleid (eigen conclusie). `[Bn]` ve
 | [09-vgpu-en-mig-naast-elkaar.md](09-vgpu-en-mig-naast-elkaar.md) | Eén kaart vGPU op MIG-slices en drie kaarten alleen MIG: waarom het per node is, opzet met twee soorten nodes, opties op één server |
 | [10-conclusie.md](10-conclusie.md) | Conclusie: wat kan en wat niet kan met GPU's voor VM's en containers, met reden, bron en referentielijst |
 | [11-andere-routes-en-harvester.md](11-andere-routes-en-harvester.md) | Andere routes om een GPU te delen (HAMi, Open-IOV, NVIDIA's open-source vGPU-werk, GPU Fractioning Operator) en Harvester: containers en VM's op één node |
+| [12-server-splitsen-met-kvm.md](12-server-splitsen-met-kvm.md) | De server splitsen met KVM: containernode als VM met 3 GPU's in passthrough, vGPU-node op de server; wat kan en niet, H200 NVL en HGX, wat je inlevert, proefplan |
 
 ## Voorbeelden
 
@@ -271,6 +291,10 @@ De volledige lijst staat in [02-installatie-airgapped.md](02-installatie-airgapp
 - **Niet gevonden:** of Open-IOV op Hopper (H100, H200) werkt, of een server met meerdere GPU's er één aan `vgsp.ko` kan geven terwijl de hostdriver de rest houdt, en of KubeVirt de mdev-types van `vgsp.ko` kan gebruiken. Zie [hoofdstuk 11](11-andere-routes-en-harvester.md#open-iov-v10x).
 - **Tegenspraak:** nieuwsberichten en de README van Open-IOV zeggen dat het doorsturen van GPU-werk nog niet af is, de wiki zegt dat CUDA-uitvoering live is.
 - **Niet onderzocht:** HAMi met dynamische MIG, de GPU Fractioning Operator in een proef, en containers in een Kubernetes-gastcluster op vGPU-VM's.
+- **Niet gevonden:** een NVIDIA-bron die passthrough voor 3 GPU's en vGPU voor 1 GPU in één server als geheel beschrijft, of de vGPU Manager van de GPU Operator GPU's met rust laat die aan `vfio-pci` hangen, en of MIG in een passthrough-VM probleemloos opnieuw in te delen is. Zie [hoofdstuk 12](12-server-splitsen-met-kvm.md#open-punten).
+- **Niet gevonden:** of NVIDIA vGPU for Compute op HGX H200 met KVM wordt ondersteund, en of shared NVSwitch en vGPU op één HGX-bord samen kunnen.
+- **Tegenspraak, klein:** NVIDIA's pagina's zijn niet eenduidig over de release waarin vGPU for Compute voor HGX B300 op Linux KVM kwam (8.0 of 8.1).
+- **Niet onderzocht:** de vGPU-VM's met libvirt beheren in plaats van met KubeVirt, en een KubeVirt-VM als Kubernetes-node van dezelfde host.
 
 ## Volgende stappen
 
@@ -296,3 +320,4 @@ Mogelijk vervolgonderzoek: Kata Containers met GPU passthrough, waarbij JupyterH
 | 2026-12-11 | Toegevoegd: KubeVirt met DRA (hoofdstuk 7): werking, MIG, wat er anders wordt, opzet, voor- en nadelen, vijf voorbeelden. Hoofdstuk 1 verwijst nu naar hoofdstuk 7. Het advies is niet veranderd: voor VM's met een deel van een GPU blijft MIG-backed vGPU de route; DRA geeft een hele GPU per VM. |
 | 2026-12-15 | Bron B43 vervangen door een vendor-neutrale bron (Intel) en B73 toegevoegd, in hoofdstuk 5 bij "Controleer of route A echt openstaat". De claim over AMD EPYC 9005 is vervallen: daarvoor is geen neutrale bron gevonden. De conclusie is niet veranderd. |
 | 2026-12-15 | Toegevoegd: andere routes om een GPU te delen (HAMi, Open-IOV, NVIDIA's open-source vGPU-werk, GPU Fractioning Operator) en Harvester (hoofdstuk 11). Bevindingen 43 t/m 61, bronnen B74 t/m B99, B2 opnieuw gelezen. Open-IOV is later die dag bijgewerkt na het lezen van de projectsite en wiki: de eerste beschrijving (alleen initialisatie bevestigd, op nieuwsberichten gebaseerd) is vervangen door de stand van het project zelf, met de tegenspraak erbij, en de vraag "MIG-slices voor containers en KubeVirt-VM's op één node" is erbij beantwoord. De conclusie is niet veranderd: voor een VM met een deel van een GPU blijft NVIDIA vGPU de route, en containers en vGPU-VM's kunnen ook met Harvester alleen op aparte nodes. Hoofdstuk 10 verwijst ernaar. |
+| 2026-12-16 | Toegevoegd: de server splitsen met KVM in een containernode en een vGPU-node (hoofdstuk 12). Bevindingen 62 t/m 76, bronnen B100 t/m B110; B11, B12, B15 en B18 opnieuw gelezen. Hoofdstuk 9 ("niet onderzocht" vervangen door een verwijzing, extra rij en regel in de keuzetabel) en hoofdstuk 10 (aanvulling en mogelijkheid 8) zijn aangepast. De conclusie is niet veranderd: gedocumenteerd lukt "één kaart vGPU en drie kaarten MIG" alleen met twee servers. Nieuw is een niet-gevalideerde route op één server met een VM-laag, waarbij alleen de containernode een VM kan zijn. |
