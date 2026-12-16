@@ -1,7 +1,7 @@
 # Een vrijere werkplek voor onderzoekers dan JupyterHub: wat kan er naast KubeVirt?
 
 **Status:** afgerond
-**Laatst bijgewerkt:** 2026-12-15
+**Laatst bijgewerkt:** 2026-12-16
 **Versies:** Kubernetes 1.33 t/m 1.37 (user namespaces), NVIDIA GPU Operator v26.7.3, NVIDIA container toolkit 1.20.1 t/m 1.20.3, Zero to JupyterHub 4.4.5, KubeSpawner 7.1.0, Jupyter docker-stacks (commit 96f61c4), Coder 2.40.1, Sysbox 0.7.2, Slinky slurm-operator 1.3.0, Kasm Workspaces 1.19, Open OnDemand 4.2
 
 Markering: **G** = gedocumenteerd (documentatie of broncode), **A** = afgeleid (eigen conclusie), **T** = getest op 2026-12-15 in een Linux-omgeving **zonder cluster en zonder GPU**. `[Bn]` verwijst naar [bronnen.md](bronnen.md).
@@ -31,9 +31,10 @@ Onderzoekers moeten op het Kubernetes-platform met een deel van een GPU modellen
 
 1. **Maak JupyterHub vrijer, zonder nieuw product.** Interne pakketindex voor pip en conda, een terminal, en een extra profiel met `sudo` zonder GPU ([voorbeeld 1](voorbeelden/01-jupyterhub-vrij-profiel.yaml)). Dat dekt laag 1 en een deel van laag 2.
 2. **Test user namespaces** (`hostUsers: false`) met de twee testpods ([voorbeeld 2](voorbeelden/02-test-userns-cpu.yaml) en [3](voorbeelden/03-test-userns-gpu.yaml)). Daarmee is root in de pod op de node geen root. Het werkt volgens de documentatie voor pods zonder GPU. Voor pods met een GPU-slice spreken de bronnen elkaar tegen. Die test beslist ([hoofdstuk 1](01-vrijheid-en-grenzen.md#gebruik-met-een-gpu-de-bronnen-spreken-elkaar-tegen)).
-3. **Voeg Coder toe** als onderzoekers SSH of een IDE op hun eigen pc missen, of meer dan één werkplek per persoon willen. Coder draait de werkplekken als pods op hetzelfde cluster en kan per werkplek een MIG-slice vragen ([voorbeeld 4](voorbeelden/04-coder-template-gpu.tf)). Quota en groepen per gebruiker zitten in de betaalde Premium-versie; een Kubernetes-quota per namespace is het vangnet ([voorbeeld 5](voorbeelden/05-namespace-vrije-werkplekken.yaml)).
-4. **Docker in de werkplek (laag 3)** pas als de vraag blijft bestaan, en dan eerst op een testnode.
-5. **Een echte VM (laag 4)** alleen op een aparte GPU-node, zie het [onderzoek naar KubeVirt](../2026-12-kubevirt-gpu/10-conclusie.md).
+3. **Docker in de werkplek (laag 3)** pas als de vraag blijft bestaan, en dan eerst op een testnode.
+4. **Een echte VM (laag 4)** alleen op een aparte GPU-node, zie het [onderzoek naar KubeVirt](../2026-12-kubevirt-gpu/10-conclusie.md).
+
+**Coder is niet gekozen:** de eigenaar vindt Coder te complex voor de meeste onderzoekers (2026-12-15). De onderzoekers werken nu met JupyterHub en willen in een omgeving met een GPU hun PyTorch-scripts kunnen draaien en trainen. Coder blijft een optie voor later, als toch SSH of een IDE op de eigen pc nodig is of onderzoekers meer dan één werkplek willen. Het draait de werkplekken als pods op hetzelfde cluster en kan per werkplek een MIG-slice vragen ([voorbeeld 4](voorbeelden/04-coder-template-gpu.tf)). Quota en groepen per gebruiker zitten in de betaalde Premium-versie; een Kubernetes-quota per namespace is het vangnet ([voorbeeld 5](voorbeelden/05-namespace-vrije-werkplekken.yaml)). De bevindingen over Coder staan in [hoofdstuk 2](02-opties.md#2-coder).
 
 **Producten die niet passen:** Kasm (de sessies draaien op aparte Docker-hosts buiten Kubernetes) **G** [B16], Slinky/Slurm op Kubernetes (zwaar, MIG niet gedocumenteerd, wil meer dan één node) **G** [B15], Open OnDemand (HPC-portaal; de Kubernetes-pagina voor Jupyter noemt GPU en root niet) **G** [B17], Kata Containers (alleen hele GPU's) en gVisor (geen MIG) **G** [B9][B10].
 
@@ -41,7 +42,7 @@ Onderzoekers moeten op het Kubernetes-platform met een deel van een GPU modellen
 flowchart TD
     A["Wat mist de onderzoeker?"] --> B{"Alleen eigen pakketten, terminal, IDE"}
     B -->|ja| C["JupyterHub vrijer maken (laag 1)"]
-    B -->|"ook SSH of meer werkplekken"| D["Coder-werkplek in een pod (laag 1 en 2)"]
+    B -->|"ook SSH of meer werkplekken"| D["Coder: niet gekozen, te complex voor de meeste onderzoekers"]
     A --> E{"Root of apt nodig"}
     E -->|"ja, zonder GPU"| F["Pod met root en hostUsers false (test T1)"]
     E -->|"ja, met GPU-slice"| G["Eerst test T2; zo niet: image laten bouwen"]
@@ -71,7 +72,7 @@ flowchart TD
 | JupyterHub, uitgebreid met pakketindex en terminal | 1 | ja | ja | **Eerste stap** |
 | JupyterHub-profiel met `sudo`, zonder GPU ([voorbeeld 1](voorbeelden/01-jupyterhub-vrij-profiel.yaml)) | 2 | nee (in dit profiel) | ja | Eerste stap, na test T1 |
 | Pods met user namespaces (`hostUsers: false`) | 2, veiliger | zonder GPU ja; met GPU onzeker | ja | Testen (T1, T2) |
-| Coder | 1, 2; 3 met extra | ja, via de template (niet getest) | ja | **Tweede stap**, als SSH of IDE nodig is |
+| Coder | 1, 2; 3 met extra | ja, via de template (niet getest) | ja | **Niet gekozen**: de eigenaar vindt het te complex voor de meeste onderzoekers. Optie voor later, als SSH of een IDE nodig is |
 | Sysbox | 2, 3, deels 4 | onbewezen | alleen na test; kan de node-runtime beïnvloeden | Alleen als laag 3 echt nodig is |
 | KubeVirt | 4 | hele GPU of vGPU, per node | nee: aparte node | Zie [onderzoek KubeVirt](../2026-12-kubevirt-gpu/10-conclusie.md) |
 | Kata Containers, gVisor | 4 (Kata) | Kata alleen hele GPU's; gVisor geen MIG | nee | Past niet |
@@ -88,7 +89,7 @@ Per optie de onderbouwing in [hoofdstuk 2](02-opties.md). Drie bevindingen die d
 
 ## Wat je nodig hebt zonder internet
 
-Alleen voor de aanbevolen route. De exacte versie van de providers die Coder 2.40.1 verwacht, is niet gevonden; kies de versie die je in je mirror zet en pin die in de template.
+Alleen voor de aanbevolen route. De rijen over Coder (image, Helm-chart, PostgreSQL, Terraform-provider, code-server) zijn alleen nodig als je Coder later toch toevoegt. De exacte versie van de providers die Coder 2.40.1 verwacht, is niet gevonden; kies de versie die je in je mirror zet en pin die in de template.
 
 | Onderdeel | Versie | Vindplaats |
 |---|---|---|
@@ -116,7 +117,7 @@ Alleen voor de aanbevolen route. De exacte versie van de providers die Coder 2.4
 
 ## Volgende stappen
 
-1. Vraag de onderzoekers wat ze missen en deel het in bij de vier lagen. Dat bepaalt of stap 3 en 4 nodig zijn.
+1. Vraag de onderzoekers wat ze missen en deel het in bij de vier lagen. Dat bepaalt of stap 3 en 4 (Docker in de werkplek, een VM) nodig zijn.
 2. Voer test T1 en T2 uit ([hoofdstuk 3](03-opzet-en-testen.md#tests-op-het-cluster)). Elke test is één pod.
 3. Zet de interne pakketindex voor pip en conda neer (zie [air-gapped](../2026-12-onderzoekswerkplek/03-airgapped.md)) en voeg het profiel uit voorbeeld 1 toe als T1 slaagt.
 4. Besluit of root in werkplekken acceptabel is, en zo ja: alleen zonder GPU, of ook met GPU na T2.
@@ -126,3 +127,4 @@ Alleen voor de aanbevolen route. De exacte versie van de providers die Coder 2.4
 | Datum | Wijziging |
 |---|---|
 | 2026-12-15 | Eerste versie. |
+| 2026-12-16 | Opmerking van de eigenaar over Coder verwerkt: te complex voor de meeste onderzoekers. Wat veranderde: Coder is niet langer "tweede stap" in de aanbevolen volgorde maar een optie voor later; de stappen zijn hernummerd. Hoofdstuk 2 en 3 markeren de Coder-onderdelen als optioneel. De bevindingen over Coder (werking, vereisten, versies) en de overige aanbevelingen zijn niet veranderd. |
